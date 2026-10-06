@@ -13,6 +13,7 @@
 \usepackage{lstautogobble}
 \usepackage{parskip}
 \usepackage{xfrac}
+
 \lstset{
 language=Python,
 basicstyle=\footnotesize\ttfamily,
@@ -25,19 +26,67 @@ frame=tb,
 columns=fullflexible,
 showstringspaces=false
 }
-
-\title{Project Proposal}
-\author{Irshad Guliyev, *, *}
-\date{Fall 2026}
-
-\renewcommand{\section}[1]{{\vspace{8mm}\LARGE{\textbf{#1}}}\hspace{0.5em}}
-
 \allowdisplaybreaks
 \setlength{\parindent}{0pt}
+
+\title{Project Proposal}
+\date{Fall 2026}
+\author{[names, netids]}
+% Irshad Gulyev (iag38)
+% Connor [last] ([netid])
+% Ryan [last] ([netid])
+
 
 \begin{document}
     \maketitle
 	\large
+
+    \begin{itemize}
+        \item Abstract
+        \begin{itemize}
+            \item GDSC2 IC50 Data (cell line TPM, drug SMILES)
+            \item Testing how log IC50 conformal predictions stay calibrated under distribution shift
+        \end{itemize}
+        \item Related work
+        \begin{itemize}
+            \item GDSC conformal prediction: \\\textit{Lenhof et al., “Reliable anti-cancer drug sensitivity prediction and prioritization,” Scientific Reports, 2024.}
+            \item GDSC distribution split: \\\textit{Codicè et al., “The specification game: rethinking the evaluation of drug response prediction for precision oncology,” Journal of Cheminformatics, 2025.}
+            \item (feel free to add more)
+        \end{itemize}
+        \item Methodology
+        \begin{itemize}
+            \item Data and representation
+            \begin{itemize}
+                \item GDSC2 log IC50 measurements
+                \item Cell-line transcri TPM values
+                \item Drug ChemBERTa-2 embeddings
+            \end{itemize}
+
+            \item Train/validation/test splits
+            \begin{itemize}
+                \item Cluster drugs and cell lines with $k$-means
+                \item Reserve clusters for testing to induce unseen-drug and/or unseen-cell-line distribution shifts
+                \item Randomly sample additional test observations from the remaining clusters
+                \item 5-fold cross-validation on the remaining training data
+            \end{itemize}
+
+            \item Conformal prediction
+            \begin{itemize}
+                \item Calibrate prediction intervals on held-out validation data for a target miscoverage level $\alpha$
+                \item Ensemble predictions across cross-validation folds
+                \item Evaluate calibration and predictive accuracy under each distribution shift (both globally and within drugs/cell-lines)
+            \end{itemize}
+
+            \item Representation comparison and ablation
+            \begin{itemize}
+                \item Compare ECFP and ChemBERTa-2 drug embeddings
+                \item Compare the full model against drug-only, cell-line-only, and transcriptomics-permuted models
+            \end{itemize}
+        \end{itemize}
+        \item References
+    \end{itemize}
+
+
 
 
 
