@@ -16,15 +16,24 @@ https://cellmodelpassports.sanger.ac.uk/downloads
 
 ## Uncertainty
 
-Isolate a calibration set from the training data, to obtain a calibrated prediction interval.
+Isolate a calibration/validation set from the training data, to obtain a calibrated prediction interval given an acceptable $\alpha$.
 
 ## Distribution Shift
 
-Observe how accurate both the predicted IC50 value and confidence interval remain under various distribution shifts.
+Observe how accurate both the predicted value and confidence interval remain under various distribution shifts.
 
 - Unseen cell lines
 - Unseen drug clusters
 - Unseen cell lines & drug clusters
+
+## Train/Validate/Test Splits
+
+ - Cluster drugs and cell lines using k-means
+ - Select drug and cell line clusters to be present only in the testing data
+ - Sample randomly among the remaining clusters and add to the testing data
+ - Apply 5-fold cross-validation on uniformly partitioned folds
+ - Obtain conformal prediction intervals on each train/validate split
+ - Test ensemble-average on testing data
 
 ## Variants
 
