@@ -42,33 +42,33 @@
 \section{Related work}
 
 \paragraph{Drug response prediction.}
-\citet{adam2020} review machine learning methods for predicting drug response and note that, because patient data are limited, much of this work relies on preclinical model systems such as cancer cell lines. \citet{sharifi2021} give guidelines for training and evaluating gene expression-based drug sensitivity predictors on cell line data. Representing drugs by their chemical structure additionally allows, in principle, predictions for new drugs. TransCDR \citep{xia2024} encodes drugs with pretrained models, including ChemBERTa, and evaluates generalization by holding out drug scaffolds and $k$-means clusters of cell lines, a design close to ours; its gains over earlier models were clearest on unseen drugs and scaffolds.
+\citet{adam2020} review machine learning methods for drug response prediction and note that, because patient data are limited, most work relies on cancer cell lines. \citet{sharifi2021} give guidelines for training and evaluating gene expression-based drug sensitivity predictors on cell line data. Representing drugs by their chemical structure additionally allows, in principle, predictions for new drugs. TransCDR \citep{xia2024} encodes drugs with pretrained models, including ChemBERTa, and evaluates generalization by holding out drug scaffolds and $k$-means clusters of cell lines, a design close to ours; its gains were clearest on unseen drugs.
 
 \paragraph{GDSC conformal prediction.}
-\citet{lenhof2024} applied conformal prediction to drug sensitivity prediction on GDSC, producing prediction sets and intervals with a user-chosen error rate. They trained a separate model for each drug on gene expression, with training, calibration, and test sets drawn as random splits of the same data, and identify coverage guarantees under distribution shift as future work---the setting our project tests.
+\citet{lenhof2024} applied conformal prediction on GDSC, producing prediction sets and intervals with a user-chosen error rate. They trained per-drug models on gene expression with random training, calibration, and test splits, and identify coverage guarantees under distribution shift as future work---the setting our project tests.
 
 \paragraph{GDSC distribution splits.}
-\citet{codice2025} show that results on GDSC depend heavily on how the data are split and how metrics are aggregated. Because differences between drugs account for much more of the variation in IC50 than differences between cell lines, a model can score well on global metrics while learning little about individual cell lines. They argue that the split should match the kind of generalization being tested, and that metrics should also be computed within each drug and within each cell line.
+\citet{codice2025} show that results on GDSC depend heavily on how the data are split and how metrics are aggregated. Because drugs explain far more IC50 variation than cell lines, a model can score well globally while learning little about individual cell lines. They argue splits should match the generalization tested, with per-drug and per-cell-line metrics.
 
 \section{Proposed method}
 
 \subsection{Data and representation}
-Our prediction target is the GDSC2 log IC50, with one measured response per drug and cell line pair. We download the data from the Sanger Cell Model Passports, joining cell lines on their Sanger model ID and drugs on their GDSC drug ID. Each cell line is represented by its RNA-seq transcriptomic profile in TPM, and each drug by its PubChem SMILES string encoded with ChemBERTa-2 \citep{ahmad2022}, a chemical language model pretrained on SMILES. The model takes the concatenated drug and cell line features as input, never their identities, so it can be applied to new drugs and cell lines.
+Our prediction target is the GDSC2 log IC50, with one measured response per drug and cell line pair. Data come from the Sanger Cell Model Passports, joined on Sanger model ID and GDSC drug ID. Each cell line is represented by its RNA-seq transcriptomic profile in TPM, and each drug by its PubChem SMILES string encoded with ChemBERTa-2 \citep{ahmad2022}, a chemical language model pretrained on SMILES. The model input is the concatenated features, never the identities.
 
 \subsection{Train/validation/test splits}
-We cluster drugs and cell lines separately with $k$-means. A few drug clusters and a few cell line clusters are reserved for testing, and every pair involving them goes to the test set. This creates three shifted test subsets: unseen drug clusters, unseen cell line clusters, and both together. We then randomly sample additional test pairs from the remaining clusters to form an in-distribution test subset, and split the rest of the data into five random folds for cross-validation. Every model and ablation uses the same clusters, test set, and folds, so results are directly comparable.
+We cluster drugs and cell lines separately with $k$-means. A few drug clusters and a few cell line clusters are reserved for testing, and every pair involving them goes to the test set. This creates three shifted test subsets: unseen drug clusters, unseen cell line clusters, and both together. We then randomly sample additional test pairs from the remaining clusters to form an in-distribution test subset. From the remaining data, we hold out a random calibration set used only for conformal calibration, and split the rest into five random folds for cross-validation. All models and ablations share these splits, so results are directly comparable.
 
 \subsection{Conformal prediction}
-For each cross-validation fold, we train a model on the other four folds and use the held-out fold to calibrate prediction intervals for a target miscoverage level $\alpha$ (for example, $\alpha = 0.1$). If calibration and test data come from the same distribution, these intervals should contain the true log IC50 about $1-\alpha$ of the time. On the test set, we average the five fold models' predictions into an ensemble prediction with a calibrated interval.
+We calibrate intervals with split conformal prediction \citep{lei2018}, applied to the final ensemble. The five cross-validation models (each trained on four folds) are averaged into an ensemble predictor $\hat{\mu}$. Since none is trained on the calibration set, we compute nonconformity scores $s_i = |y_i - \hat{\mu}(x_i)|$ on its $n$ pairs and let $\hat{q}$ be the $\lceil (n+1)(1-\alpha) \rceil$-th smallest score, for a target miscoverage level $\alpha$ (e.g., $\alpha = 0.1$). Each test pair receives the interval $[\hat{\mu}(x) - \hat{q},\, \hat{\mu}(x) + \hat{q}]$, which contains the true log IC50 with probability at least $1-\alpha$ when calibration and test pairs are exchangeable. Calibrating the ensemble directly, rather than combining per-fold intervals, preserves this guarantee.
 
 We evaluate each test subset separately, reporting empirical coverage against the $1-\alpha$ target, interval width, and predictive accuracy; following \citet{codice2025}, accuracy and coverage are computed both globally and within individual drugs and cell lines. Because the coverage guarantee assumes calibration and test data are exchangeable, we expect intervals to under-cover on the shifted subsets. Comparing the size of this gap between different distribution shifts (unseen drugs, unseen cell lines, both unseen drugs and unseen cell lines) is the main goal of the project.
 
 \subsection{Representation comparison and ablation}
-We compare two drug representations---ChemBERTa-2 embeddings and ECFP (Morgan) fingerprints computed with RDKit---with everything else fixed, so any difference reflects the drug representation alone. We also compare the full model against three reduced models trained on drug features only, on cell line features only, or on randomly permuted transcriptomic data. These ablations show how much of the model's performance comes from overall drug potency rather than from the biology of each cell line.
+We compare two drug representations---ChemBERTa-2 embeddings and ECFP (Morgan) fingerprints computed with RDKit---with everything else fixed. We also compare the full model against three reduced models trained on drug features only, on cell line features only, or on randomly permuted transcriptomic data. These ablations show how much performance comes from drug potency rather than cell line biology.
 
-\begin{thebibliography}{6}
+\begin{thebibliography}{7}
 \footnotesize
-\setlength{\itemsep}{2pt}
+\setlength{\itemsep}{0pt}
 \setlength{\parskip}{0pt}
 
 \bibitem[Adam et al.(2020)]{adam2020}
@@ -85,6 +85,11 @@ arXiv:2209.01712.
 Codic\`e, F., Pancotti, C., Rollo, C., Moreau, Y., Fariselli, P., and Raimondi, D. (2025).
 The specification game: rethinking the evaluation of drug response prediction for precision oncology.
 \emph{Journal of Cheminformatics}, 17:33.
+
+\bibitem[Lei et al.(2018)]{lei2018}
+Lei, J., G'Sell, M., Rinaldo, A., Tibshirani, R.~J., and Wasserman, L. (2018).
+Distribution-free predictive inference for regression.
+\emph{Journal of the American Statistical Association}, 113(523):1094--1111.
 
 \bibitem[Lenhof et al.(2024)]{lenhof2024}
 Lenhof, K., Eckhart, L., Rolli, L.-M., Volkamer, A., and Lenhof, H.-P. (2024).
