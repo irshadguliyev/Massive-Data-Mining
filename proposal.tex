@@ -56,17 +56,17 @@
 Our prediction target is the GDSC2 log IC50, with one measured response per drug and cell line pair. Data come from the Sanger Cell Model Passports, joined on Sanger model ID and GDSC drug ID. Each cell line is represented by its RNA-seq transcriptomic profile in TPM, and each drug by its PubChem SMILES string encoded with ChemBERTa-2 \citep{ahmad2022}, a chemical language model pretrained on SMILES. The model input is the concatenated features, never the identities.
 
 \subsection{Train/validation/test splits}
-We cluster drugs and cell lines separately with $k$-means. A few drug clusters and a few cell line clusters are reserved for testing, and every pair involving them goes to the test set. This creates three shifted test subsets: unseen drug clusters, unseen cell line clusters, and both together. We then randomly sample additional test pairs from the remaining clusters to form an in-distribution test subset. From the remaining data, we hold out a random calibration set used only for conformal calibration, and split the rest into five random folds for cross-validation. All models and ablations share these splits, so results are directly comparable.
+We cluster drugs and cell lines separately with $k$-means. A few drug clusters and a few cell line clusters are reserved for testing, and every pair involving them goes to the test set. This creates three shifted test subsets: unseen drug clusters, unseen cell line clusters, and both together. We then randomly sample additional test pairs from the remaining clusters to form an in-distribution test subset. The remaining data are split into five random folds for cross-validation. All models and ablations share these splits, so results are directly comparable.
 
 \subsection{Conformal prediction}
-We calibrate intervals with split conformal prediction \citep{lei2018}, applied to the final ensemble. The five cross-validation models (each trained on four folds) are averaged into an ensemble predictor $\hat{\mu}$. Since none is trained on the calibration set, we compute nonconformity scores $s_i = |y_i - \hat{\mu}(x_i)|$ on its $n$ pairs and let $\hat{q}$ be the $\lceil (n+1)(1-\alpha) \rceil$-th smallest score, for a target miscoverage level $\alpha$ (e.g., $\alpha = 0.1$). Each test pair receives the interval $[\hat{\mu}(x) - \hat{q},\, \hat{\mu}(x) + \hat{q}]$, which contains the true log IC50 with probability at least $1-\alpha$ when calibration and test pairs are exchangeable. Calibrating the ensemble directly, rather than combining per-fold intervals, preserves this guarantee.
+Because data are limited, we use cross-conformal prediction \citep{vovk2015} in its CV+ form for regression \citep{barber2021}, so every non-test pair serves for both training and calibration. Let $\hat{\mu}_{-k(i)}$ be the fold model not trained on pair $i$, with out-of-fold residual $R_i = |y_i - \hat{\mu}_{-k(i)}(x_i)|$. For a test pair $x$ and miscoverage level $\alpha$ (e.g., $0.1$), the interval runs from the $\lfloor \alpha(n+1) \rfloor$-th smallest of $\{\hat{\mu}_{-k(i)}(x) - R_i\}_{i=1}^n$ to the $\lceil (1-\alpha)(n+1) \rceil$-th smallest of $\{\hat{\mu}_{-k(i)}(x) + R_i\}_{i=1}^n$, and the point prediction is the average of the five fold models. Under exchangeability, CV+ guarantees coverage of at least about $1-2\alpha$, and typically comes close to $1-\alpha$.
 
 We evaluate each test subset separately, reporting empirical coverage against the $1-\alpha$ target, interval width, and predictive accuracy; following \citet{codice2025}, accuracy and coverage are computed both globally and within individual drugs and cell lines. Because the coverage guarantee assumes calibration and test data are exchangeable, we expect intervals to under-cover on the shifted subsets. Comparing the size of this gap between different distribution shifts (unseen drugs, unseen cell lines, both unseen drugs and unseen cell lines) is the main goal of the project.
 
 \subsection{Representation comparison and ablation}
 We compare two drug representations---ChemBERTa-2 embeddings and ECFP (Morgan) fingerprints computed with RDKit---with everything else fixed. We also compare the full model against three reduced models trained on drug features only, on cell line features only, or on randomly permuted transcriptomic data. These ablations show how much performance comes from drug potency rather than cell line biology.
 
-\begin{thebibliography}{7}
+\begin{thebibliography}{8}
 \footnotesize
 \setlength{\itemsep}{0pt}
 \setlength{\parskip}{0pt}
@@ -81,15 +81,15 @@ Ahmad, W., Simon, E., Chithrananda, S., Grand, G., and Ramsundar, B. (2022).
 ChemBERTa-2: Towards chemical foundation models.
 arXiv:2209.01712.
 
+\bibitem[Barber et al.(2021)]{barber2021}
+Barber, R.~F., Cand\`es, E.~J., Ramdas, A., and Tibshirani, R.~J. (2021).
+Predictive inference with the jackknife+.
+\emph{Annals of Statistics}, 49(1):486--507.
+
 \bibitem[Codic\`e et al.(2025)]{codice2025}
 Codic\`e, F., Pancotti, C., Rollo, C., Moreau, Y., Fariselli, P., and Raimondi, D. (2025).
 The specification game: rethinking the evaluation of drug response prediction for precision oncology.
 \emph{Journal of Cheminformatics}, 17:33.
-
-\bibitem[Lei et al.(2018)]{lei2018}
-Lei, J., G'Sell, M., Rinaldo, A., Tibshirani, R.~J., and Wasserman, L. (2018).
-Distribution-free predictive inference for regression.
-\emph{Journal of the American Statistical Association}, 113(523):1094--1111.
 
 \bibitem[Lenhof et al.(2024)]{lenhof2024}
 Lenhof, K., Eckhart, L., Rolli, L.-M., Volkamer, A., and Lenhof, H.-P. (2024).
@@ -100,6 +100,11 @@ Reliable anti-cancer drug sensitivity prediction and prioritization.
 Sharifi-Noghabi, H., Jahangiri-Tazehkand, S., Smirnov, P., et al. (2021).
 Drug sensitivity prediction from cell line-based pharmacogenomics data: guidelines for developing machine learning models.
 \emph{Briefings in Bioinformatics}, 22(6):bbab294.
+
+\bibitem[Vovk(2015)]{vovk2015}
+Vovk, V. (2015).
+Cross-conformal predictors.
+\emph{Annals of Mathematics and Artificial Intelligence}, 74(1--2):9--28.
 
 \bibitem[Xia et al.(2024)]{xia2024}
 Xia, X., Zhu, C., Zhong, F., and Liu, L. (2024).
