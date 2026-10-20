@@ -59,14 +59,14 @@ Our prediction target is the GDSC2 log IC50, with one measured response per drug
 We cluster drugs and cell lines separately with $k$-means. A few drug clusters and a few cell line clusters are reserved for testing, and every pair involving them goes to the test set. This creates three shifted test subsets: unseen drug clusters, unseen cell line clusters, and both together. We then randomly sample additional test pairs from the remaining clusters to form an in-distribution test subset. The remaining data are split into five random folds for cross-validation. All models and ablations share these splits, so results are directly comparable.
 
 \subsection{Conformal prediction}
-Because data are limited, we use cross-conformal prediction \citep{vovk2015} in its CV+ form for regression \citep{barber2021}, so every non-test pair serves for both training and calibration. Let $\hat{\mu}_{-k(i)}$ be the fold model not trained on pair $i$, with out-of-fold residual $R_i = |y_i - \hat{\mu}_{-k(i)}(x_i)|$. For a test pair $x$ and miscoverage level $\alpha$ (e.g., $0.1$), the interval runs from the $\lfloor \alpha(n+1) \rfloor$-th smallest of $\{\hat{\mu}_{-k(i)}(x) - R_i\}_{i=1}^n$ to the $\lceil (1-\alpha)(n+1) \rceil$-th smallest of $\{\hat{\mu}_{-k(i)}(x) + R_i\}_{i=1}^n$, and the point prediction is the average of the five fold models. Under exchangeability, CV+ guarantees coverage of at least about $1-2\alpha$, and typically comes close to $1-\alpha$.
+Because data are limited, we use CV+ \citep{barber2021}, a $K$-fold conformal method, so every non-test pair serves for both training and calibration. Let $\hat{\mu}_{-k(i)}$ be the fold model not trained on pair $i$, with out-of-fold residual $R_i = |y_i - \hat{\mu}_{-k(i)}(x_i)|$. For a test pair $x$ and miscoverage level $\alpha$ (e.g., $0.1$), the interval runs from the $\lfloor \alpha(n+1) \rfloor$-th smallest of $\{\hat{\mu}_{-k(i)}(x) - R_i\}_{i=1}^n$ to the $\lceil (1-\alpha)(n+1) \rceil$-th smallest of $\{\hat{\mu}_{-k(i)}(x) + R_i\}_{i=1}^n$, and the point prediction is the average of the five fold models. Under exchangeability, CV+ guarantees coverage of at least about $1-2\alpha$, and typically comes close to $1-\alpha$.
 
 We evaluate each test subset separately, reporting empirical coverage against the $1-\alpha$ target, interval width, and predictive accuracy; following \citet{codice2025}, accuracy and coverage are computed both globally and within individual drugs and cell lines. Because the coverage guarantee assumes calibration and test data are exchangeable, we expect intervals to under-cover on the shifted subsets. Comparing the size of this gap between different distribution shifts (unseen drugs, unseen cell lines, both unseen drugs and unseen cell lines) is the main goal of the project.
 
 \subsection{Representation comparison and ablation}
 We compare two drug representations---ChemBERTa-2 embeddings and ECFP (Morgan) fingerprints computed with RDKit---with everything else fixed. We also compare the full model against three reduced models trained on drug features only, on cell line features only, or on randomly permuted transcriptomic data. These ablations show how much performance comes from drug potency rather than cell line biology.
 
-\begin{thebibliography}{8}
+\begin{thebibliography}{7}
 \footnotesize
 \setlength{\itemsep}{0pt}
 \setlength{\parskip}{0pt}
@@ -100,11 +100,6 @@ Reliable anti-cancer drug sensitivity prediction and prioritization.
 Sharifi-Noghabi, H., Jahangiri-Tazehkand, S., Smirnov, P., et al. (2021).
 Drug sensitivity prediction from cell line-based pharmacogenomics data: guidelines for developing machine learning models.
 \emph{Briefings in Bioinformatics}, 22(6):bbab294.
-
-\bibitem[Vovk(2015)]{vovk2015}
-Vovk, V. (2015).
-Cross-conformal predictors.
-\emph{Annals of Mathematics and Artificial Intelligence}, 74(1--2):9--28.
 
 \bibitem[Xia et al.(2024)]{xia2024}
 Xia, X., Zhu, C., Zhong, F., and Liu, L. (2024).
