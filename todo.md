@@ -1,13 +1,12 @@
 # Data
-## Raw
+## Preprocess
 - [ ] (IC50, drug name, cell line)
 - [ ] (cell line, TPM)
 - [ ] (drug name, ChemBERTA)
 - [ ] (drug name, fingerprint)
 - [ ] (IC50, rand perm TPM, drug name)
 
-## Preprocessing
-- [ ] Clean raw data
+## Split
 - [ ] K-means sweep & cluster drugs
 - [ ] K-means sweep & cluster cell lines
 - [ ] Create test/train split
