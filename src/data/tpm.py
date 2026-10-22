@@ -1,23 +1,33 @@
+import os
+import pickle
 import pandas as pd
 import torch
-import os
 from torch.utils.data import Dataset
 
 class TPM(Dataset):
     RAW_PATH = 'data/raw/rnaseq_merged_rsem_tpm.csv'
-    SAVE_PATH = 'data/processed/tpm.pt'
-
-    R_OFFSET = 4
-    C_OFFSET = 3
+    SAVE_TENSOR = 'data/processed/tpm.pt'
+    SAVE_MAP = 'data/processed/tpm_map.pkl'
 
     @classmethod
     def load(cls):
-        return torch.load(cls.SAVE_PATH)
+        df = pd.read_csv(cls.RAW_PATH, skiprows=4, header=None)
+        id_values = df.iloc[:, 2].values
+        values = df.iloc[:, 3:].values
+
+        tensor = torch.tensor(values, dtype=torch.float32).contiguous()
+        if not os.path.exists(cls.SAVE_TENSOR):
+            os.makedirs(os.path.dirname(cls.SAVE_TENSOR), exist_ok=True)
+        torch.save(tensor, cls.SAVE_TENSOR)
+
+        ids = {id_value: i for i, id_value in enumerate(id_values)}
+        if not os.path.exists(cls.SAVE_MAP):
+            os.makedirs(os.path.dirname(cls.SAVE_MAP), exist_ok=True)
+        with open(cls.SAVE_MAP, 'wb') as f:
+            pickle.dump(ids, f)
     
     def __init__(self):
-        df = pd.read_csv(self.RAW_PATH, skiprows=self.R_OFFSET, header=None)
-        values = df.iloc[:, self.C_OFFSET:].values
-        self.tensor = torch.tensor(values, dtype=torch.float32).contiguous()
+        self.tensor = torch.load(self.SAVE_TENSOR)
         
     def __len__(self):
         return self.tensor.size(0)
@@ -26,7 +36,4 @@ class TPM(Dataset):
         return self.tensor[idx]
 
 if __name__ == '__main__':
-    dataset = TPM()
-    if not os.path.exists(dataset.SAVE_PATH):
-        os.makedirs(os.path.dirname(dataset.SAVE_PATH), exist_ok=True)
-    torch.save(dataset.tensor, dataset.SAVE_PATH)
+    TPM.load()
