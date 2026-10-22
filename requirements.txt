@@ -1,5 +1,5 @@
 torch
-pandas
+pandas[excel]
 numpy
-pubchempy
 rdkit
+chembl_webresource_client
