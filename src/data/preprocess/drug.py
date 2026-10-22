@@ -50,7 +50,7 @@ class Drug(Dataset):
                     if compound is not None:
                         break
                 if compound is None:
-                    print(f'{id}\t{chembl_id}\t{names}\t{inchi_key}')
+                    print(f'{id}\t{chembl_id}\t{names}\t{inchi_key}\tcompounds found: {len(compounds)}')
                     continue
                 smiles = compound.smiles
 

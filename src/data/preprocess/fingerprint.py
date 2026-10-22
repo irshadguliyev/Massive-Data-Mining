@@ -27,7 +27,6 @@ class Fingerprint(Dataset):
             os.makedirs(os.path.dirname(cls.SAVE_TENSOR))
         torch.save(fingerprints, cls.SAVE_TENSOR)
 
-    
     def __init__(self):
         self.tensor = torch.load(self.SAVE_TENSOR)
 
