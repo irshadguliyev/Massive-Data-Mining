@@ -7,6 +7,7 @@
 - [ ] (IC50, rand perm TPM, drug name)
 
 ## Preprocessing
+- [ ] Clean raw data
 - [ ] K-means sweep & cluster drugs
 - [ ] K-means sweep & cluster cell lines
 - [ ] Create test/train split
