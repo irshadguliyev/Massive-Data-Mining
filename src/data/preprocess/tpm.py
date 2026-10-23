@@ -7,13 +7,15 @@ from torch.utils.data import Dataset
 class TPM(Dataset):
     RAW_PATH = 'data/raw/rnaseq_merged_rsem_tpm.csv'
     SAVE_TENSOR = 'data/processed/tpm.pt'
-    SAVE_MAP = 'data/processed/tpm_map.json'
+    SAVE_MAP = 'data/processed/cell_line_map.json'
 
     @classmethod
     def load(cls):
         df = pd.read_csv(cls.RAW_PATH, skiprows=4, header=None)
-        id_values = df.iloc[:, 2].values
         values = df.iloc[:, 3:].values
+
+        header = pd.read_csv(cls.RAW_PATH, nrows=1, header=None)
+        id_values = header.iloc[0, 3:].values
 
         tensor = torch.tensor(values, dtype=torch.float32).contiguous()
         if not os.path.exists(cls.SAVE_TENSOR):
