@@ -1,9 +1,9 @@
 # Data
 ## Preprocess
 - [ ] (IC50, drug name, cell line)
-- [ ] (cell line, TPM)
-- [ ] (drug name, ChemBERTA)
-- [ ] (drug name, fingerprint)
+- [x] (cell line, TPM)
+- [x] (drug name, ChemBERTA)
+- [x] (drug name, fingerprint)
 - [ ] (IC50, rand perm TPM, drug name)
 
 ## Split
