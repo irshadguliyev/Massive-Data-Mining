@@ -3,3 +3,4 @@ pandas[excel]
 numpy
 rdkit
 chembl_webresource_client
+transformers
