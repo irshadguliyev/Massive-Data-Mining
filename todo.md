@@ -4,7 +4,7 @@
 - [x] (cell line, TPM)
 - [x] (drug name, ChemBERTA)
 - [x] (drug name, fingerprint)
-- [ ] (IC50, rand perm TPM, drug name)
+- [x] (IC50, rand perm TPM, drug name)
 
 ## Split
 - [ ] K-means sweep & cluster drugs
