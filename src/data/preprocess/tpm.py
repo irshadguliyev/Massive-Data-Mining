@@ -1,5 +1,5 @@
 import os
-import pickle
+import json
 import pandas as pd
 import torch
 from torch.utils.data import Dataset
@@ -7,7 +7,7 @@ from torch.utils.data import Dataset
 class TPM(Dataset):
     RAW_PATH = 'data/raw/rnaseq_merged_rsem_tpm.csv'
     SAVE_TENSOR = 'data/processed/tpm.pt'
-    SAVE_MAP = 'data/processed/tpm_map.pkl'
+    SAVE_MAP = 'data/processed/tpm_map.json'
 
     @classmethod
     def load(cls):
@@ -23,16 +23,22 @@ class TPM(Dataset):
         ids = {id_value: i for i, id_value in enumerate(id_values)}
         if not os.path.exists(cls.SAVE_MAP):
             os.makedirs(os.path.dirname(cls.SAVE_MAP), exist_ok=True)
-        with open(cls.SAVE_MAP, 'wb') as f:
-            pickle.dump(ids, f)
+        with open(cls.SAVE_MAP, 'w') as f:
+            json.dump(ids, f)
     
     def __init__(self):
         self.tensor = torch.load(self.SAVE_TENSOR)
-        
+        with open(self.SAVE_MAP, 'r') as f:
+            self.id_map = json.load(f)
+    
     def __len__(self):
         return self.tensor.size(0)
         
     def __getitem__(self, idx):
+        return self.tensor[idx]
+
+    def get_by_id(self, id_value):
+        idx = self.id_map[id_value]
         return self.tensor[idx]
 
 if __name__ == '__main__':

@@ -1,8 +1,6 @@
 import os
-import pickle
-import numpy as np
+import json
 import pandas as pd
-import torch
 from torch.utils.data import Dataset
 from chembl_webresource_client.new_client import new_client
 import pubchempy
@@ -10,8 +8,8 @@ import pubchempy
 class Drug(Dataset):
     RAW_PATH = 'data/raw/compounds.csv'
     GDSC_PATH = 'data/raw/GDSC2.xlsx'
-    SAVE_TENSOR = 'data/processed/drug.pt'
-    SAVE_MAP = 'data/processed/drug_map.pkl'
+    SAVE_LIST = 'data/processed/drug.json'
+    SAVE_MAP = 'data/processed/drug_map.json'
 
     @classmethod
     def load(cls):
@@ -60,22 +58,31 @@ class Drug(Dataset):
 
         print(len(gdsc_ids), len(id_map), len(smiles_list))
 
-        if not os.path.exists(cls.SAVE_TENSOR):
-            os.makedirs(os.path.dirname(cls.SAVE_TENSOR), exist_ok=True)
-        torch.save(smiles_list, cls.SAVE_TENSOR)
+        if not os.path.exists(cls.SAVE_LIST):
+            os.makedirs(os.path.dirname(cls.SAVE_LIST), exist_ok=True)
+        with open(cls.SAVE_LIST, 'w') as f:
+            json.dump(smiles_list, f)
 
         if not os.path.exists(cls.SAVE_MAP):
             os.makedirs(os.path.dirname(cls.SAVE_MAP), exist_ok=True)
-        with open(cls.SAVE_MAP, 'wb') as f:
-            pickle.dump(id_map, f)
+        with open(cls.SAVE_MAP, 'w') as f:
+            json.dump(id_map, f)
 
     def __init__(self):
-        self.smiles_list = torch.load(self.SAVE_TENSOR)
+        with open(self.SAVE_LIST, 'r') as f:
+            self.smiles_list = json.load(f)
+        
+        with open(self.SAVE_MAP, 'r') as f:
+            self.id_map = json.load(f)
 
     def __len__(self):
         return len(self.smiles_list)
         
     def __getitem__(self, idx):
+        return self.smiles_list[idx]
+
+    def get_by_id(self, id_value):
+        idx = self.id_map[id_value]
         return self.smiles_list[idx]
 
 if __name__ == '__main__':
