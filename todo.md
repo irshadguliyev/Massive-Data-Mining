@@ -1,6 +1,6 @@
 # Data
 ## Preprocess
-- [ ] (IC50, drug name, cell line)
+- [x] (IC50, drug name, cell line)
 - [x] (cell line, TPM)
 - [x] (drug name, ChemBERTA)
 - [x] (drug name, fingerprint)
