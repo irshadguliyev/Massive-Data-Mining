@@ -4,3 +4,6 @@ numpy
 rdkit
 chembl_webresource_client
 transformers
+scikit-learn
+matplotlib
+openpyxl
