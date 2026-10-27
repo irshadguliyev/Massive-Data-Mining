@@ -24,11 +24,13 @@ class GDSC(Dataset):
         ic50 = []
         for cell_line_id, drug_id, ic50_value in zip(cell_line_ids, drug_ids, ic50_original):
             try:
-                cell_lines.append(cell_line_map[str(cell_line_id)])
-                drugs.append(drug_map[str(drug_id)])
-                ic50.append(ic50_value)
+                cell_line = cell_line_map[str(cell_line_id)]
+                drug = drug_map[str(drug_id)]
             except KeyError:
                 continue
+            cell_lines.append(cell_line)
+            drugs.append(drug)
+            ic50.append(float(ic50_value))
 
         if not os.path.exists(cls.SAVE_PATH):
             os.makedirs(os.path.dirname(cls.SAVE_PATH), exist_ok=True)
