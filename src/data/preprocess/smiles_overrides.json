@@ -1,0 +1,26 @@
+{
+  "1512": {
+    "name": "Cyclophosphamide",
+    "smiles": "O=P1(N(CCCl)CCCl)NCCCO1",
+    "source": "ChEMBL CHEMBL88 canonical_smiles; InChIKey CMSMOCZEIVJLDB-UHFFFAOYSA-N matches compounds.csv and PubChem CID 2907",
+    "reason": "compounds.csv CHEMBL_ID CHEMBL888 is Gemcitabine"
+  },
+  "1786": {
+    "name": "AZD4547",
+    "smiles": "COc1cc(CCc2cc(NC(=O)c3ccc(N4C[C@@H](C)N[C@@H](C)C4)cc3)n[nH]2)cc(OC)c1",
+    "source": "ChEMBL CHEMBL3348846 (FEXAGRATINIB) canonical_smiles; InChIKey VRQMAABPASPXMW-HDICACEKSA-N matches compounds.csv and PubChem CID 51039095",
+    "reason": "compounds.csv CHEMBL_ID CHEMBL2409696 is an unrelated compound (C21H23N7O5S)"
+  },
+  "1928": {
+    "name": "I-BRD9",
+    "smiles": "CCn1cc(-c2cccc(C(F)(F)F)c2)c2sc(C(=N)NC3CCS(=O)(=O)CC3)cc2c1=O",
+    "source": "ChEMBL CHEMBL3769507 canonical_smiles; InChIKey WRUWGLUCNBMGPS-UHFFFAOYSA-N matches compounds.csv and PubChem CID 91668541",
+    "reason": "compounds.csv CHEMBL_ID CHEMBL1075788 is Cymarin"
+  },
+  "2177": {
+    "name": "SGC0946",
+    "smiles": "CC(C)N(CCCNC(=O)Nc1ccc(C(C)(C)C)cc1)C[C@H]1O[C@@H](n2cc(Br)c3c(N)ncnc32)[C@H](O)[C@@H]1O",
+    "source": "ChEMBL CHEMBL3087498 canonical_smiles; InChIKey IQCKJUKAQJINMK-HUBRGWSESA-N matches compounds.csv and PubChem CID 56962337",
+    "reason": "compounds.csv CHEMBL_ID CHEMBL3087496 is an unrelated fragment (C12H15N3O3)"
+  }
+}
