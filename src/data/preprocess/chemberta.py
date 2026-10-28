@@ -1,15 +1,17 @@
 import os
+import json
 import torch
 from torch.utils.data import Dataset
 from transformers import AutoTokenizer, AutoModel
 
 class Chemberta(Dataset):
-    RAW_PATH = 'data/processed/drug.pt'
+    RAW_PATH = 'data/processed/drug.json'
     SAVE_TENSOR = 'data/processed/chemberta.pt'
 
     @classmethod
     def load(cls):
-        smiles_list = torch.load(cls.RAW_PATH)
+        with open(cls.RAW_PATH, 'r') as f:
+            smiles_list = json.load(f)
 
         tokenizer = AutoTokenizer.from_pretrained("seyonec/ChemBERTa-zinc-base-v1")
         model = AutoModel.from_pretrained("seyonec/ChemBERTa-zinc-base-v1")
