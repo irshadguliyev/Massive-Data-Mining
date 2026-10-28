@@ -7,10 +7,10 @@
 - [x] (IC50, rand perm TPM, drug name)
 
 ## Split
-- [ ] K-means sweep & cluster drugs
-- [ ] K-means sweep & cluster cell lines
-- [ ] Create test/train split
-- [ ] Create 5 folds
+- [x] K-means sweep & cluster drugs
+- [x] K-means sweep & cluster cell lines
+- [x] Create test/train split
+- [x] Create 5 folds
 
 
 # Models
