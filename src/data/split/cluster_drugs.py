@@ -4,19 +4,20 @@ import torch
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 
-from .common import load_gdsc, sweep, save_sweep
+from .common import load_gdsc, excluded_drugs, sweep, save_sweep
 
 class DrugClusters:
     CHEMBERTA_PATH = 'data/processed/chemberta.pt'
 
     @classmethod
     def features(cls, pca=0, seed=42):
-        """Clustering features for the drugs that appear in gdsc.pt.
+        """Clustering features for the drugs that appear in gdsc.pt, minus the QC exclusions.
 
         Returns (features, drug_ids, info); row i of features is drug index drug_ids[i].
         """
         _, drugs, _ = load_gdsc()
-        ids = np.unique(drugs)
+        excluded = excluded_drugs()
+        ids = np.setdiff1d(np.unique(drugs), excluded)
 
         chemberta = torch.load(cls.CHEMBERTA_PATH)
         x = chemberta[torch.from_numpy(ids)].numpy().astype(np.float64)
@@ -24,7 +25,7 @@ class DrugClusters:
             raise ValueError('ChemBERTa embeddings contain non-finite values')
 
         x = StandardScaler().fit_transform(x)
-        info = {'entity': 'drugs', 'n': len(ids), 'n_dims': x.shape[1], 'transform': 'standardize', 'pca': pca, 'seed': seed}
+        info = {'entity': 'drugs', 'n': len(ids), 'qc_excluded': excluded.tolist(), 'n_dims': x.shape[1], 'transform': 'standardize', 'pca': pca, 'seed': seed}
         if pca:
             model = PCA(n_components=pca, random_state=seed)
             x = model.fit_transform(x)

@@ -6,5 +6,13 @@
       "model_name": "MZ1-PC",
       "reason": "Failed RNA-seq sample: total TPM 300.6 vs median 58376.1 across the 944 GDSC cell lines, 0.2% of genes nonzero (median 63.4%), Pearson correlation 0.062 with the median log1p profile (median 0.931). Robust z-scores -14.6 / -15.7 / -45.3. See output/split/cell_line_qc.csv (python -m src.data.split.qc_cell_lines)."
     }
+  ],
+  "drugs": [
+    {
+      "drug_idx": 121,
+      "drug_id": "1378",
+      "drug_name": "Bleomycin (50 uM)",
+      "reason": "Same compound and SMILES as Bleomycin (DRUG_ID 1812, idx 24), screened at a different concentration, so both get identical drug features. Their responses differ (Pearson r 0.690 and mean lnIC50 difference 0.75 over 644 shared cell lines), which would give identical inputs conflicting targets. Bleomycin 1812 is kept."
+    }
   ]
 }
