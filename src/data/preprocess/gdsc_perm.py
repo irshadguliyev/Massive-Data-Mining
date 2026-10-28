@@ -3,6 +3,6 @@ import random
 from .gdsc import GDSC
 
 class GDSCperm(GDSC):
-    def __init__(self):
+    def __init__(self, seed=42):
         super().__init__()
-        random.shuffle(self.cell_lines)
+        random.Random(seed).shuffle(self.cell_lines)
