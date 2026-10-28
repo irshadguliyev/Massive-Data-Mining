@@ -1,4 +1,5 @@
 import os
+import json
 import numpy as np
 import torch
 from torch.utils.data import Dataset
@@ -6,12 +7,13 @@ from rdkit.Chem import rdFingerprintGenerator, MolFromSmiles
 from rdkit.DataStructs import ConvertToNumpyArray
 
 class Fingerprint(Dataset):
-    RAW_PATH = 'data/processed/drug.pt'
+    RAW_PATH = 'data/processed/drug.json'
     SAVE_TENSOR = 'data/processed/fingerprint.pt'
 
     @classmethod
     def load(cls):
-        smiles_list = torch.load(cls.RAW_PATH)
+        with open(cls.RAW_PATH, 'r') as f:
+            smiles_list = json.load(f)
         fingerprint_generator = rdFingerprintGenerator.GetMorganGenerator(radius=3, includeChirality=True)
         fingerprints = []
         for smiles in smiles_list:
