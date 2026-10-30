@@ -2,15 +2,20 @@
 ## Preprocess
 - [x] (IC50, drug name, cell line)
 - [x] (cell line, TPM)
-- [x] (drug name, ChemBERTA)
+- [x] (drug name, ChemBERTa)
 - [x] (drug name, fingerprint)
-- [x] (IC50, rand perm TPM, drug name)
+- [ ] (IC50, rand perm TPM, drug name)
 
 ## Split
 - [x] K-means sweep & cluster drugs
 - [x] K-means sweep & cluster cell lines
 - [x] Create test/train split
 - [x] Create 5 folds
+
+## Transform
+- [ ] PCA sweep & save components for TPM
+- [ ] PCA sweep & save components for ChemBERTa
+- [ ] PCA sweep & save components for Fingerprints
 
 
 # Models
@@ -22,11 +27,11 @@
 # Training
 ## Train Sub-models
 Variants:
-- [ ] f(ChemBERTA, TPM)
+- [ ] f(ChemBERTa, TPM)
 - [ ] f(fingerprint, TPM)
-- [ ] f(ChemBERTA)
+- [ ] f(ChemBERTa)
 - [ ] f(TPM)
-- [ ] f(ChemBERTA, rand perm TPM)
+- [ ] f(ChemBERTa, rand perm TPM)
 
 ## Calibrate
 For each variant:
