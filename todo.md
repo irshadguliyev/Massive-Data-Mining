@@ -19,9 +19,9 @@
 
 
 # Models
-- [ ] f(drug, cell line)
-- [ ] f(drug)
-- [ ] f(cell line)
+- [x] f(drug, cell line)
+- [x] f(drug)
+- [x] f(cell line)
 
 
 # Training
