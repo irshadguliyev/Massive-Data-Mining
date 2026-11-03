@@ -10,9 +10,6 @@ from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score, adjusted_rand_score
 
 GDSC_PATH = 'data/processed/gdsc.pt'
-CELL_LINE_MAP_PATH = 'data/processed/cell_line_map.json'
-DRUG_MAP_PATH = 'data/processed/drug_map.json'
-QC_EXCLUDE_PATH = 'src/data/split/qc_exclude.json'
 SPLIT_DIR = 'data/split'
 OUTPUT_DIR = 'output/split'
 
@@ -26,30 +23,6 @@ SERIES = ['#2a78d6', '#eb6834', '#1baf7a']
 def load_gdsc():
     cell_lines, drugs, ic50 = torch.load(GDSC_PATH)
     return np.asarray(cell_lines), np.asarray(drugs), np.asarray(ic50, dtype=np.float64)
-
-
-def load_qc_exclusions():
-    """QC exclusions: {'cell_lines': [{cell_line_idx, sanger_model_id, model_name, reason}],
-    'drugs': [{drug_idx, drug_id, drug_name, reason}]}. Excluded entities are dropped from clustering and every split."""
-    with open(QC_EXCLUDE_PATH, 'r') as f:
-        excluded = json.load(f)
-    with open(CELL_LINE_MAP_PATH, 'r') as f:
-        cell_line_map = json.load(f)
-    with open(DRUG_MAP_PATH, 'r') as f:
-        drug_map = json.load(f)
-    for entry in excluded['cell_lines']:
-        assert cell_line_map[entry['sanger_model_id']] == entry['cell_line_idx'], entry
-    for entry in excluded['drugs']:
-        assert drug_map[entry['drug_id']] == entry['drug_idx'], entry
-    return excluded
-
-
-def excluded_cell_lines():
-    return np.array(sorted(entry['cell_line_idx'] for entry in load_qc_exclusions()['cell_lines']), dtype=np.int64)
-
-
-def excluded_drugs():
-    return np.array(sorted(entry['drug_idx'] for entry in load_qc_exclusions()['drugs']), dtype=np.int64)
 
 
 def fit_kmeans(features, k, seed, n_init):
