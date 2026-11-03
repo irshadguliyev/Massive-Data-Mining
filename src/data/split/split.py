@@ -5,12 +5,16 @@ import argparse
 import numpy as np
 import torch
 
-from .common import load_gdsc, load_qc_exclusions, fit_kmeans, GDSC_PATH, SPLIT_DIR
+from .common import load_gdsc, fit_kmeans, GDSC_PATH, SPLIT_DIR
 from .cluster_drugs import DrugClusters
 from .cluster_cell_lines import CellLineClusters
 
-SUBSETS = ('train', 'test_id', 'unseen_drug', 'unseen_cell', 'unseen_both')
-STREAMS = ('drug_holdout', 'cell_holdout', 'test_id', 'folds')
+TESTS = ('test_id', 'unseen_drug', 'unseen_cell', 'unseen_both')
+STREAMS = ('drug_holdout', 'cell_holdout', 'test_id', 'folds', 'perm_tpm')
+
+
+def fold_names(n_folds):
+    return [f'fold{f + 1}' for f in range(n_folds)]
 
 
 def greedy_holdout(sizes, order, frac, max_frac):
@@ -40,18 +44,13 @@ def choose_holdout(labels, frac, max_frac, rng, accept=None, max_orderings=10000
 
 def build_split(args):
     cell_lines, drugs, ic50 = load_gdsc()
-    qc = load_qc_exclusions()
-    excluded_cells = [e['cell_line_idx'] for e in qc['cell_lines']]
-    excluded_drugs = [e['drug_idx'] for e in qc['drugs']]
-    kept = ~np.isin(cell_lines, excluded_cells) & ~np.isin(drugs, excluded_drugs)
     streams = dict(zip(STREAMS, np.random.SeedSequence(args.seed).spawn(len(STREAMS))))
 
     # Final clusterings with the human-chosen k, on the same features as the sweeps
-    drug_x, drug_ids, drug_info = DrugClusters.features(args.drug_pca, args.seed)
+    drug_x, drug_ids, drug_info = DrugClusters.features()
     drug_labels = fit_kmeans(drug_x, args.drug_k, args.seed, args.n_init).labels_
-    cell_x, cell_ids, gene_mask, cell_info = CellLineClusters.features(args.cell_pca, args.seed)
+    cell_x, cell_ids, cell_info = CellLineClusters.features()
     cell_labels = fit_kmeans(cell_x, args.cell_k, args.seed, args.n_init).labels_
-    assert np.array_equal(drug_ids, np.unique(drugs[kept])) and np.array_equal(cell_ids, np.unique(cell_lines[kept]))
 
     held_drug_clusters, drug_orderings = choose_holdout(
         drug_labels, args.drug_holdout_frac, args.max_cluster_frac, np.random.default_rng(streams['drug_holdout']))
@@ -68,39 +67,39 @@ def build_split(args):
     held_cells = cell_ids[np.isin(cell_labels, held_cell_clusters)]
 
     # Unit of assignment: unique (cell line, drug) pair, so replicate measurements share a subset and fold
-    rows = np.flatnonzero(kept)
-    pair_keys, pair_of_row = np.unique(cell_lines[rows] * (drugs.max() + 1) + drugs[rows], return_inverse=True)
-    pair_cell, pair_drug = pair_keys // (drugs.max() + 1), pair_keys % (drugs.max() + 1)
-    drug_held, cell_held = np.isin(pair_drug, held_drugs), np.isin(pair_cell, held_cells)
+    base = drugs.max() + 1
+    pair_keys, pair_of_row = np.unique(cell_lines * base + drugs, return_inverse=True)
+    drug_held, cell_held = np.isin(pair_keys % base, held_drugs), np.isin(pair_keys // base, held_cells)
 
-    pair_subset = np.full(len(pair_keys), -1)
-    pair_subset[drug_held & ~cell_held] = SUBSETS.index('unseen_drug')
-    pair_subset[~drug_held & cell_held] = SUBSETS.index('unseen_cell')
-    pair_subset[drug_held & cell_held] = SUBSETS.index('unseen_both')
+    # Pair labels: 0..3 = TESTS, 4.. = folds
+    pair_label = np.full(len(pair_keys), -1)
+    pair_label[drug_held & ~cell_held] = TESTS.index('unseen_drug')
+    pair_label[~drug_held & cell_held] = TESTS.index('unseen_cell')
+    pair_label[drug_held & cell_held] = TESTS.index('unseen_both')
     in_dist = np.flatnonzero(~drug_held & ~cell_held)
     shuffled = np.random.default_rng(streams['test_id']).permutation(in_dist)
     n_test = int(round(args.test_id_frac * len(in_dist)))
-    pair_subset[shuffled[:n_test]] = SUBSETS.index('test_id')
-    train_pairs = shuffled[n_test:]
-    pair_subset[train_pairs] = SUBSETS.index('train')
+    pair_label[shuffled[:n_test]] = TESTS.index('test_id')
 
     # Folds: random at the pair level, sizes differ by at most one pair
-    pair_fold = np.full(len(pair_keys), -1)
-    order = np.random.default_rng(streams['folds']).permutation(train_pairs)
-    pair_fold[order] = np.arange(len(order)) * args.n_folds // len(order)
+    train_pairs = np.random.default_rng(streams['folds']).permutation(shuffled[n_test:])
+    pair_label[train_pairs] = len(TESTS) + np.arange(len(train_pairs)) * args.n_folds // len(train_pairs)
 
-    row_subset, row_fold = pair_subset[pair_of_row], pair_fold[pair_of_row]
-    indices = {name: rows[row_subset == i].tolist() for i, name in enumerate(SUBSETS)}
-    indices['train_fold'] = row_fold[row_subset == SUBSETS.index('train')].tolist()
+    names = list(TESTS) + fold_names(args.n_folds)
+    row_label = pair_label[pair_of_row]
+    indices = {name: np.flatnonzero(row_label == i).tolist() for i, name in enumerate(names)}
+
+    # Permuted-TPM folds: shuffle cell lines within each fold; drugs and IC50 stay in place
+    # indices['perm_tpm'][fold][j] = position within the fold whose cell line row j receives
+    indices['perm_tpm'] = {name: np.random.default_rng(rng).permutation(len(indices[name])).tolist()
+                           for name, rng in zip(fold_names(args.n_folds), streams['perm_tpm'].spawn(args.n_folds))}
 
     return {
         'gdsc': (cell_lines, drugs, ic50),
         'indices': indices,
-        'gene_mask': gene_mask,
         'drug_clusters': {int(d): int(c) for d, c in zip(drug_ids, drug_labels)},
         'cell_line_clusters': {int(c): int(l) for c, l in zip(cell_ids, cell_labels)},
         'held_drugs': held_drugs, 'held_cells': held_cells,
-        'excluded_drugs': excluded_drugs, 'excluded_cells': excluded_cells,
         'clustering': {
             'drug': {'k': args.drug_k, 'features': drug_info, 'sizes': np.bincount(drug_labels).tolist(),
                      'held_out_clusters': held_drug_clusters, 'orderings_tried': drug_orderings,
@@ -114,24 +113,35 @@ def build_split(args):
                               'per_cluster': {int(c): {s: int(((cell_labels == c) & (source == s)).sum()) for s in ('Broad', 'Sanger')}
                                               for c in held_cell_clusters}}},
         },
-        'qc': qc,
     }
 
 
-def check_split(cell_lines, drugs, indices, held_drugs, held_cells, excluded_drugs, excluded_cells, n_folds):
-    """Sanity checks on a split given row indices into gdsc.pt. Returns {check name: bool}."""
+def subset_files(cell_lines, drugs, ic50, indices, n_folds):
+    """The (cell_line_idx, drug_idx, ic50) tuples written to data/split/, keyed by relative path."""
+    files = {}
+    for name in TESTS:
+        rows = indices[name]
+        files[f'test/{name}.pt'] = (cell_lines[rows].tolist(), drugs[rows].tolist(), ic50[rows].tolist())
+    for name in fold_names(n_folds):
+        rows = np.asarray(indices[name], dtype=int)
+        files[f'train/{name}.pt'] = (cell_lines[rows].tolist(), drugs[rows].tolist(), ic50[rows].tolist())
+        perm = np.asarray(indices['perm_tpm'][name], dtype=int)
+        files[f'train_perm_tpm/{name}.pt'] = (cell_lines[rows[perm]].tolist(), drugs[rows].tolist(), ic50[rows].tolist())
+    return files
+
+
+def check_split(cell_lines, drugs, indices, held_drugs, held_cells, n_folds, files):
+    """Sanity checks on a split given row indices into gdsc.pt and the subset files. Returns {check name: bool}."""
     n = len(cell_lines)
-    kept = ~np.isin(cell_lines, excluded_cells) & ~np.isin(drugs, excluded_drugs)
-    count = np.zeros(n, dtype=int)
-    for name in SUBSETS:
-        np.add.at(count, indices[name], 1)
+    folds = fold_names(n_folds)
+    names = list(TESTS) + folds
     pair = cell_lines * (drugs.max() + 1) + drugs
-    subset_of_row = np.full(n, -1)
-    for i, name in enumerate(SUBSETS):
-        subset_of_row[indices[name]] = i
-    train = np.asarray(indices['train'])
-    fold_of_row = np.full(n, -1)
-    fold_of_row[train] = indices['train_fold']
+    count = np.zeros(n, dtype=int)
+    label = np.full(n, -1)
+    for i, name in enumerate(names):
+        np.add.at(count, indices[name], 1)
+        label[indices[name]] = i
+    is_train = label >= len(TESTS)
 
     def same_within_pair(values):
         order = np.argsort(pair, kind='stable')
@@ -140,43 +150,52 @@ def check_split(cell_lines, drugs, indices, held_drugs, held_cells, excluded_dru
         first = np.maximum.accumulate(np.where(boundary, np.arange(n), 0))
         return bool((v == v[first]).all())
 
-    def entities(name):
-        rows = np.asarray(indices[name], dtype=int)
+    def held(rows):
+        rows = np.asarray(rows, dtype=int)
         return np.isin(drugs[rows], held_drugs), np.isin(cell_lines[rows], held_cells)
 
     checks = {}
-    checks['every kept row in exactly one subset'] = bool((count[kept] == 1).all())
-    checks['QC-excluded rows in no subset'] = bool((count[~kept] == 0).all())
-    checks['replicates of a pair share subset'] = same_within_pair(subset_of_row)
-    checks['replicates of a pair share fold'] = same_within_pair(fold_of_row)
-    for name in ('train', 'test_id'):
-        d, c = entities(name)
-        checks[f'no held-out drug or cell line in {name}'] = bool(not d.any() and not c.any())
-    d, c = entities('unseen_drug')
+    checks['every gdsc.pt row in exactly one test subset or fold'] = bool((count == 1).all())
+    checks['replicates of a pair share train/test subset'] = same_within_pair(np.where(is_train, len(TESTS), label))
+    checks['replicates of a pair share fold'] = same_within_pair(label)
+    d, c = held(np.flatnonzero(is_train))
+    checks['no held-out drug or cell line in any fold'] = bool(not d.any() and not c.any())
+    d, c = held(indices['test_id'])
+    checks['no held-out drug or cell line in test_id'] = bool(not d.any() and not c.any())
+    d, c = held(indices['unseen_drug'])
     checks['unseen_drug = held-out drug, seen cell line'] = bool(d.all() and not c.any())
-    d, c = entities('unseen_cell')
+    d, c = held(indices['unseen_cell'])
     checks['unseen_cell = seen drug, held-out cell line'] = bool(not d.any() and c.all())
-    d, c = entities('unseen_both')
+    d, c = held(indices['unseen_both'])
     checks['unseen_both = held-out drug and cell line'] = bool(d.all() and c.all())
-    folds = np.asarray(indices['train_fold'])
-    checks['folds partition train'] = bool(len(folds) == len(train) and set(folds.tolist()) == set(range(n_folds)))
-    fold_pairs = [len(np.unique(pair[train[folds == f]])) for f in range(n_folds)]
+    fold_pairs = [len(np.unique(pair[indices[f]])) for f in folds]
     checks['fold sizes differ by at most one pair'] = max(fold_pairs) - min(fold_pairs) <= 1
-    fold_rows = np.bincount(folds, minlength=n_folds)
+    fold_rows = np.array([len(indices[f]) for f in folds])
     checks['fold row counts within 1% of mean'] = bool((np.abs(fold_rows - fold_rows.mean()) <= 0.01 * fold_rows.mean()).all())
+
+    same_multiset, unchanged, no_test_cells = True, True, True
+    for f in folds:
+        train_c, train_d, train_y = files[f'train/{f}.pt']
+        perm_c, perm_d, perm_y = files[f'train_perm_tpm/{f}.pt']
+        same_multiset &= sorted(perm_c) == sorted(train_c)
+        unchanged &= perm_d == train_d and perm_y == train_y
+        no_test_cells &= not np.isin(perm_c, held_cells).any()
+    checks['permuted folds: same multiset of cell lines per fold'] = bool(same_multiset)
+    checks['permuted folds: drugs and IC50 unchanged'] = bool(unchanged)
+    checks['permuted folds: no held-out (test) cell line'] = bool(no_test_cells)
     return checks
 
 
-def summarize(cell_lines, drugs, indices, n_folds):
+def summarize(cell_lines, drugs, ic50, indices, n_folds):
     pair = cell_lines * (drugs.max() + 1) + drugs
     def counts(rows):
         rows = np.asarray(rows, dtype=int)
         _, multiplicity = np.unique(pair[rows], return_counts=True)
         return {'rows': len(rows), 'pairs': len(multiplicity), 'pairs_with_replicates': int((multiplicity > 1).sum()),
-                'drugs': len(np.unique(drugs[rows])), 'cell_lines': len(np.unique(cell_lines[rows]))}
-    summary = {name: counts(indices[name]) for name in SUBSETS}
-    train, folds = np.asarray(indices['train']), np.asarray(indices['train_fold'])
-    summary['folds'] = {f: counts(train[folds == f]) for f in range(n_folds)}
+                'drugs': len(np.unique(drugs[rows])), 'cell_lines': len(np.unique(cell_lines[rows])),
+                'ic50_mean': float(ic50[rows].mean()), 'ic50_sd': float(ic50[rows].std())}
+    summary = {name: counts(indices[name]) for name in list(TESTS) + fold_names(n_folds)}
+    summary['train'] = counts(sum((indices[f] for f in fold_names(n_folds)), []))
     return summary
 
 
@@ -185,48 +204,37 @@ def sha256(path):
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def save_split(result, args, summary, checks):
+def save_split(result, args, files, summary, checks):
     out = args.out_dir
-    os.makedirs(out, exist_ok=True)
-    cell_lines, drugs, ic50 = result['gdsc']
-    indices = result['indices']
-
-    # Same format as data/processed/gdsc.pt: [cell_lines, drugs, ic50] as Python lists
-    for name in SUBSETS:
-        rows = indices[name]
-        torch.save([cell_lines[rows].tolist(), drugs[rows].tolist(), ic50[rows].tolist()], f'{out}/{name}.pt')
+    for path, data in files.items():
+        os.makedirs(os.path.dirname(f'{out}/{path}'), exist_ok=True)
+        torch.save(data, f'{out}/{path}')
     with open(f'{out}/indices.json', 'w') as f:
-        json.dump(indices, f)
+        json.dump(result['indices'], f)
     with open(f'{out}/drug_clusters.json', 'w') as f:
         json.dump(result['drug_clusters'], f, indent=1)
     with open(f'{out}/cell_line_clusters.json', 'w') as f:
         json.dump(result['cell_line_clusters'], f, indent=1)
-    torch.save(result['gene_mask'], f'{out}/gene_mask.pt')
 
-    excluded_rows = {
-        'cell_lines': {e['sanger_model_id']: int((cell_lines == e['cell_line_idx']).sum()) for e in result['qc']['cell_lines']},
-        'drugs': {e['drug_id']: int((drugs == e['drug_idx']).sum()) for e in result['qc']['drugs']},
-    }
     metadata = {
         'args': vars(args),
         'gdsc_sha256': sha256(GDSC_PATH),
-        'gdsc_rows': len(ic50),
-        'qc_exclusions': result['qc'],
-        'qc_excluded_rows': excluded_rows,
-        'qc_excluded_rows_total': int(len(ic50) - sum(summary[name]['rows'] for name in SUBSETS)),
+        'gdsc_rows': len(result['gdsc'][2]),
+        'random_streams': f'numpy SeedSequence({args.seed}).spawn({len(STREAMS)}) -> {list(STREAMS)}; '
+                          f'perm_tpm stream spawned into one child per fold',
         'clustering': result['clustering'],
         'held_out_drugs': result['held_drugs'].tolist(),
         'held_out_cell_lines': result['held_cells'].tolist(),
         'counts': summary,
-        'pairs_with_replicates_total': int(sum(summary[name]['pairs_with_replicates'] for name in SUBSETS)),
-        'gene_mask_size': len(result['gene_mask']),
+        'pairs_with_replicates_total': int(sum(summary[name]['pairs_with_replicates'] for name in TESTS)
+                                           + summary['train']['pairs_with_replicates']),
         'checks': checks,
     }
     with open(f'{out}/metadata.json', 'w') as f:
         json.dump(metadata, f, indent=2)
 
 
-def print_report(result, summary, checks):
+def print_report(result, summary, checks, n_folds):
     for entity in ('drug', 'cell_line'):
         c = result['clustering'][entity]
         print(f"{entity}: k={c['k']} held-out clusters {c['held_out_clusters']} "
@@ -234,9 +242,11 @@ def print_report(result, summary, checks):
     balance = result['clustering']['cell_line']['source_balance']
     print(f"cell-line held-out Broad fraction {balance['held_out_broad_frac']:.3f} "
           f"(overall {balance['overall_broad_frac']:.3f} +/- {balance['tolerance']}), per cluster {balance['per_cluster']}")
-    print(f"\n{'subset':12s} {'rows':>8s} {'pairs':>8s} {'repl.':>6s} {'drugs':>6s} {'cells':>6s}")
-    for name, c in [(n, summary[n]) for n in SUBSETS] + [(f'fold {f}', c) for f, c in summary['folds'].items()]:
-        print(f"{name:12s} {c['rows']:8d} {c['pairs']:8d} {c['pairs_with_replicates']:6d} {c['drugs']:6d} {c['cell_lines']:6d}")
+    print(f"\n{'subset':12s} {'rows':>8s} {'pairs':>8s} {'repl.':>6s} {'drugs':>6s} {'cells':>6s} {'ic50 mean':>10s} {'sd':>6s}")
+    for name in list(TESTS) + ['train'] + fold_names(n_folds):
+        c = summary[name]
+        print(f"{name:12s} {c['rows']:8d} {c['pairs']:8d} {c['pairs_with_replicates']:6d} {c['drugs']:6d} "
+              f"{c['cell_lines']:6d} {c['ic50_mean']:10.2f} {c['ic50_sd']:6.2f}")
     print()
     for name, ok in checks.items():
         print(f"{'PASS' if ok else 'FAIL'}  {name}")
@@ -244,17 +254,18 @@ def print_report(result, summary, checks):
 
 def main(args):
     result = build_split(args)
-    cell_lines, drugs, _ = result['gdsc']
+    cell_lines, drugs, ic50 = result['gdsc']
+    files = subset_files(cell_lines, drugs, ic50, result['indices'], args.n_folds)
     checks = check_split(cell_lines, drugs, result['indices'], result['held_drugs'], result['held_cells'],
-                         result['excluded_drugs'], result['excluded_cells'], args.n_folds)
+                         args.n_folds, files)
     if not args.skip_determinism_check:
         again = build_split(args)
         checks['same seed gives identical split'] = (again['indices'] == result['indices']
                                                      and again['drug_clusters'] == result['drug_clusters']
                                                      and again['cell_line_clusters'] == result['cell_line_clusters'])
-    summary = summarize(cell_lines, drugs, result['indices'], args.n_folds)
-    print_report(result, summary, checks)
-    save_split(result, args, summary, checks)
+    summary = summarize(cell_lines, drugs, ic50, result['indices'], args.n_folds)
+    print_report(result, summary, checks, args.n_folds)
+    save_split(result, args, files, summary, checks)
     print(f'\nsaved to {args.out_dir}/')
     if not all(checks.values()):
         raise SystemExit('sanity checks failed')
@@ -273,8 +284,6 @@ def parse_args(argv=None):
     parser.add_argument('--n-folds', type=int, default=5)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--n-init', type=int, default=20)
-    parser.add_argument('--drug-pca', type=int, default=0, help='PCA components for drug features, 0 disables PCA')
-    parser.add_argument('--cell-pca', type=int, default=50, help='PCA components for cell-line features, 0 disables PCA')
     parser.add_argument('--out-dir', default=SPLIT_DIR)
     parser.add_argument('--skip-determinism-check', action='store_true', help='skip rebuilding the split to confirm it is identical')
     return parser.parse_args(argv)

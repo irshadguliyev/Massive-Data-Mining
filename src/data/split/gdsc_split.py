@@ -1,39 +1,45 @@
-import json
+import torch
+from torch.utils.data import Dataset
 
-from ..preprocess.gdsc import GDSC
+class GDSCsplit(Dataset):
+    """One part of the cluster-based split, with the same item format as GDSC: (cell_line_idx, drug_idx, ic50).
 
-class GDSCSplit(GDSC):
-    """One subset of the cluster-based split, with the same interface as GDSC.
+    GDSCsplit('train')                  -> all 5 training folds
+    GDSCsplit('fold3')                  -> one training fold
+    GDSCsplit('fold3', perm_tpm=True)   -> the same fold with cell lines permuted within the fold
+    GDSCsplit('unseen_drug')            -> a test subset: test_id, unseen_drug, unseen_cell, unseen_both
 
-    GDSCSplit('unseen_drug')            -> test subset
-    GDSCSplit('train', folds=[0, 1, 2, 3]) -> training rows of folds 0-3 (e.g. fit the model for fold 4)
-    GDSCSplit('train', folds=[4])        -> held-out fold rows (out-of-fold residuals for CV+)
-
-    self.indices are row indices into data/processed/gdsc.pt (use them to index GDSCperm or any per-row data);
-    self.folds holds the CV fold of each row for the train subset.
+    cell_line_idx indexes TPM (data/processed/tpm.pt rows); drug_idx indexes Chemberta and Fingerprint.
     """
     SPLIT_DIR = 'data/split'
-    SUBSETS = ('train', 'test_id', 'unseen_drug', 'unseen_cell', 'unseen_both')
+    TESTS = ('test_id', 'unseen_drug', 'unseen_cell', 'unseen_both')
+    FOLDS = ('fold1', 'fold2', 'fold3', 'fold4', 'fold5')
 
-    def __init__(self, subset, folds=None, split_dir=None):
-        if subset not in self.SUBSETS:
-            raise ValueError(f'subset must be one of {self.SUBSETS}')
-        if folds is not None and subset != 'train':
-            raise ValueError('folds only apply to the train subset')
+    def __init__(self, name, perm_tpm=False, split_dir=None):
         split_dir = split_dir or self.SPLIT_DIR
-        self.SAVE_PATH = f'{split_dir}/{subset}.pt'
-        super().__init__()
+        train_dir = 'train_perm_tpm' if perm_tpm else 'train'
+        if name in self.TESTS:
+            if perm_tpm:
+                raise ValueError('test subsets are never permuted; perm_tpm=True only applies to train and folds')
+            paths = [f'{split_dir}/test/{name}.pt']
+        elif name == 'train':
+            paths = [f'{split_dir}/{train_dir}/{fold}.pt' for fold in self.FOLDS]
+        elif name in self.FOLDS:
+            paths = [f'{split_dir}/{train_dir}/{name}.pt']
+        else:
+            raise ValueError(f"name must be 'train', one of {self.FOLDS}, or one of {self.TESTS}")
 
-        with open(f'{split_dir}/indices.json', 'r') as f:
-            indices = json.load(f)
-        self.indices = indices[subset]
-        self.folds = indices['train_fold'] if subset == 'train' else None
+        self.cell_lines, self.drugs, self.ic50 = [], [], []
+        for path in paths:
+            cell_lines, drugs, ic50 = torch.load(path)
+            self.cell_lines += cell_lines
+            self.drugs += drugs
+            self.ic50 += ic50
 
-        if folds is not None:
-            folds = set(folds)
-            keep = [i for i, fold in enumerate(self.folds) if fold in folds]
-            self.cell_lines = [self.cell_lines[i] for i in keep]
-            self.drugs = [self.drugs[i] for i in keep]
-            self.ic50 = [self.ic50[i] for i in keep]
-            self.indices = [self.indices[i] for i in keep]
-            self.folds = [self.folds[i] for i in keep]
+    def __len__(self):
+        return len(self.ic50)
+
+    def __getitem__(self, idx):
+        return self.cell_lines[idx], self.drugs[idx], self.ic50[idx]
+
+GDSCSplit = GDSCsplit
