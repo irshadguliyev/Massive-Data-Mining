@@ -2,14 +2,10 @@
   "info": {
     "entity": "drugs",
     "n": 234,
-    "qc_excluded": [
-      121
-    ],
     "n_dims": 768,
     "transform": "standardize",
-    "pca": 0,
-    "seed": 42,
     "features": "ChemBERTa, no PCA",
+    "seed": 42,
     "n_init": 20
   },
   "results": [
