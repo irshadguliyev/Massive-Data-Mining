@@ -5,27 +5,28 @@ import numpy as np
 import pandas as pd
 import torch
 
-from .common import load_gdsc, OUTPUT_DIR
-
 class CellLineQC:
-    """QC of the RNA-seq profile of every cell line in gdsc.pt. Reports only; exclusions live in qc_exclude.json."""
+    """QC of the RNA-seq profile of every GDSC2 cell line that has RNA-seq. Reports only; exclusions are listed by
+    hand in qc_exclude.json, which gdsc.py applies."""
     RAW_PATH = 'data/raw/rnaseq_merged_rsem_tpm.csv'
+    GDSC_PATH = 'data/raw/GDSC2.xlsx'
     TPM_PATH = 'data/processed/tpm.pt'
     CELL_LINE_MAP_PATH = 'data/processed/cell_line_map.json'
-    SAVE_CSV = f'{OUTPUT_DIR}/cell_line_qc.csv'
+    SAVE_CSV = 'output/preprocess/cell_line_qc.csv'
     ROBUST_Z_FLAG = -5.0
 
     @classmethod
     def load(cls):
-        cell_lines, _, _ = load_gdsc()
-        ids = np.unique(cell_lines)
-        rows = np.bincount(cell_lines)[ids]
+        # Population comes from the raw screen, not gdsc.pt, so excluded cell lines are still reported
+        gdsc = pd.read_excel(cls.GDSC_PATH)
+        with open(cls.CELL_LINE_MAP_PATH, 'r') as f:
+            cell_line_map = json.load(f)
+        model_ids = gdsc['SANGER_MODEL_ID'].astype(str)
+        ids = np.unique([cell_line_map[m] for m in model_ids if m in cell_line_map])
+        rows = model_ids.map(cell_line_map).value_counts()
 
-        # tpm.pt is genes x cell lines: cell line indices select columns
-        tpm = torch.load(cls.TPM_PATH)
-        x = tpm[:, torch.from_numpy(ids)].T.numpy().astype(np.float64)
-        del tpm
-        x = x[:, np.isfinite(x).all(axis=0)]
+        # tpm.pt is cell lines x genes, already restricted to genes measured in every cell line
+        x = torch.load(cls.TPM_PATH)[torch.from_numpy(ids)].numpy().astype(np.float64)
 
         log_x = np.log1p(x)
         median_profile = np.median(log_x, axis=0)
@@ -40,15 +41,14 @@ class CellLineQC:
             mad = 1.4826 * np.median(np.abs(values - np.median(values)))
             z[name] = (values - np.median(values)) / mad
 
-        with open(cls.CELL_LINE_MAP_PATH, 'r') as f:
-            idx_to_id = {v: k for k, v in json.load(f).items()}
+        idx_to_id = {v: k for k, v in cell_line_map.items()}
         header = pd.read_csv(cls.RAW_PATH, nrows=3, header=None)
         names, sources = header.iloc[1, 3:].values, header.iloc[2, 3:].values
 
         table = []
         for i, cell_line in enumerate(ids):
             row = {'cell_line_idx': int(cell_line), 'sanger_model_id': idx_to_id[cell_line], 'model_name': names[cell_line],
-                   'data_source': sources[cell_line], 'gdsc_rows': int(rows[i])}
+                   'data_source': sources[cell_line], 'gdsc_rows': int(rows[cell_line])}
             for name in metrics:
                 row[name] = float(metrics[name][i])
                 row[f'{name}_robust_z'] = float(z[name][i])
@@ -56,13 +56,13 @@ class CellLineQC:
             table.append(row)
         table.sort(key=lambda r: r['corr_median_log1p'])
 
-        os.makedirs(OUTPUT_DIR, exist_ok=True)
+        os.makedirs(os.path.dirname(cls.SAVE_CSV), exist_ok=True)
         with open(cls.SAVE_CSV, 'w', newline='') as f:
             writer = csv.DictWriter(f, fieldnames=list(table[0]))
             writer.writeheader()
             writer.writerows(table)
 
-        print(f'{len(ids)} cell lines, {x.shape[1]} genes present in all of them')
+        print(f'{len(ids)} cell lines, {x.shape[1]} genes')
         for name, values in metrics.items():
             print(f'{name:18s} median {np.median(values):10.3f}  min {values.min():10.3f}  max {values.max():10.3f}')
         print(f'\nflagged (robust z < {cls.ROBUST_Z_FLAG} on any metric): {sum(r["flagged"] for r in table)}')

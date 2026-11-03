@@ -4,7 +4,7 @@
       "cell_line_idx": 37,
       "sanger_model_id": "SIDM00053",
       "model_name": "MZ1-PC",
-      "reason": "Failed RNA-seq sample: total TPM 300.6 vs median 58376.1 across the 944 GDSC cell lines, 0.2% of genes nonzero (median 63.4%), Pearson correlation 0.062 with the median log1p profile (median 0.931). Robust z-scores -14.6 / -15.7 / -45.3. See output/split/cell_line_qc.csv (python -m src.data.split.qc_cell_lines)."
+      "reason": "Failed RNA-seq sample: total TPM 300.6 vs median 58376.1 across the 944 GDSC cell lines, 0.2% of genes nonzero (median 63.4%), Pearson correlation 0.062 with the median log1p profile (median 0.931). Robust z-scores -14.6 / -15.7 / -45.3. See output/preprocess/cell_line_qc.csv (python -m src.data.preprocess.qc_cell_lines)."
     }
   ],
   "drugs": [
