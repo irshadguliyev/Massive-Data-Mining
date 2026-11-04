@@ -41,5 +41,3 @@ class GDSCsplit(Dataset):
 
     def __getitem__(self, idx):
         return self.cell_lines[idx], self.drugs[idx], self.ic50[idx]
-
-GDSCSplit = GDSCsplit

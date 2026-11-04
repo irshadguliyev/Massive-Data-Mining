@@ -4,14 +4,14 @@ import torch
 import csv
 
 from ..preprocess.tpm import TPM
-from ..split.gdsc_split import GDSCSplit
+from ..split.gdsc_split import GDSCsplit
 from .pca import sweep_pca, pca
 
 COMPONENTS_PATH = 'data/transform/tpm_pca_components.pt'
 SWEEP_PATH = 'output/transform/tpm_pca_sweep.csv'
 
 tpm = TPM()
-gdsc = GDSCSplit('train')
+gdsc = GDSCsplit('train')
 
 X = torch.empty(len(gdsc), len(tpm[0]))
 for i in range(len(gdsc)):

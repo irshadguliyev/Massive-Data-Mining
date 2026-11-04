@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from ..preprocess.gdsc import GDSC
-from .gdsc_split import GDSCsplit, GDSCSplit
+from .gdsc_split import GDSCsplit
 from .split import TESTS, fold_names, check_split
 from .common import SPLIT_DIR
 
@@ -99,8 +99,6 @@ def main(split_dir):
         results['perm_tpm=True with a test subset raises'] = False
     except ValueError:
         results['perm_tpm=True with a test subset raises'] = True
-    results['GDSCSplit alias is GDSCsplit'] = GDSCSplit is GDSCsplit
-
     checks = check_split(cell_lines, drugs, indices, metadata['held_out_drugs'], metadata['held_out_cell_lines'],
                          n_folds, loaded)
     results.update(checks)

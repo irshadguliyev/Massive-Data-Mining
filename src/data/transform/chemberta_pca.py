@@ -4,14 +4,14 @@ import torch
 import csv
 
 from ..preprocess.chemberta import Chemberta
-from ..split.gdsc_split import GDSCSplit
+from ..split.gdsc_split import GDSCsplit
 from .pca import sweep_pca, pca
 
 COMPONENTS_PATH = 'data/transform/chemberta_pca_components.pt'
 SWEEP_PATH = 'output/transform/chemberta_pca_sweep.csv'
 
 chemberta = Chemberta()
-gdsc = GDSCSplit('train')
+gdsc = GDSCsplit('train')
 
 X = torch.empty(len(gdsc), len(chemberta[0]))
 for i in range(len(gdsc)):
