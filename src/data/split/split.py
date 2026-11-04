@@ -195,6 +195,7 @@ def summarize(cell_lines, drugs, ic50, indices, n_folds):
                 'drugs': len(np.unique(drugs[rows])), 'cell_lines': len(np.unique(cell_lines[rows])),
                 'ic50_mean': float(ic50[rows].mean()), 'ic50_sd': float(ic50[rows].std())}
     summary = {name: counts(indices[name]) for name in list(TESTS) + fold_names(n_folds)}
+    summary['test'] = counts(sum((indices[name] for name in TESTS), []))
     summary['train'] = counts(sum((indices[f] for f in fold_names(n_folds)), []))
     return summary
 
@@ -243,7 +244,7 @@ def print_report(result, summary, checks, n_folds):
     print(f"cell-line held-out Broad fraction {balance['held_out_broad_frac']:.3f} "
           f"(overall {balance['overall_broad_frac']:.3f} +/- {balance['tolerance']}), per cluster {balance['per_cluster']}")
     print(f"\n{'subset':12s} {'rows':>8s} {'pairs':>8s} {'repl.':>6s} {'drugs':>6s} {'cells':>6s} {'ic50 mean':>10s} {'sd':>6s}")
-    for name in list(TESTS) + ['train'] + fold_names(n_folds):
+    for name in list(TESTS) + ['test', 'train'] + fold_names(n_folds):
         c = summary[name]
         print(f"{name:12s} {c['rows']:8d} {c['pairs']:8d} {c['pairs_with_replicates']:6d} {c['drugs']:6d} "
               f"{c['cell_lines']:6d} {c['ic50_mean']:10.2f} {c['ic50_sd']:6.2f}")
