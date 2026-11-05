@@ -20,7 +20,8 @@ class TPM(Dataset):
         id_values = header.iloc[0, 3:].values
 
         # cell lines x genes; keep only genes measured in every cell line (the merged file has NaN for genes
-        # one source, Broad or Sanger, did not quantify)
+        # one source, Broad or Sanger, did not quantify). Values are copied unchanged: the raw file is already
+        # log2(TPM + 1), so tpm.pt is too and must not be log-transformed again.
         tensor = torch.tensor(values, dtype=torch.float32).T
         complete = torch.isfinite(tensor).all(dim=0)
         tensor = tensor[:, complete].contiguous()

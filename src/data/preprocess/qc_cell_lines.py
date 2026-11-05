@@ -25,15 +25,15 @@ class CellLineQC:
         ids = np.unique([cell_line_map[m] for m in model_ids if m in cell_line_map])
         rows = model_ids.map(cell_line_map).value_counts()
 
-        # tpm.pt is cell lines x genes, already restricted to genes measured in every cell line
+        # tpm.pt is cell lines x genes, already restricted to genes measured in every cell line and already
+        # log2(TPM + 1); the metrics use these values directly
         x = torch.load(cls.TPM_PATH)[torch.from_numpy(ids)].numpy().astype(np.float64)
 
-        log_x = np.log1p(x)
-        median_profile = np.median(log_x, axis=0)
-        centered = log_x - log_x.mean(axis=1, keepdims=True)
+        median_profile = np.median(x, axis=0)
+        centered = x - x.mean(axis=1, keepdims=True)
         median_centered = median_profile - median_profile.mean()
         corr = centered @ median_centered / (np.linalg.norm(centered, axis=1) * np.linalg.norm(median_centered))
-        metrics = {'sum_tpm': x.sum(axis=1), 'frac_nonzero': (x > 0).mean(axis=1), 'corr_median_log1p': corr}
+        metrics = {'sum_expression': x.sum(axis=1), 'frac_nonzero': (x > 0).mean(axis=1), 'corr_median_profile': corr}
 
         # robust z-score: (value - median) / (1.4826 * MAD); a failed sample sits far below the bulk
         z = {}
@@ -54,7 +54,7 @@ class CellLineQC:
                 row[f'{name}_robust_z'] = float(z[name][i])
             row['flagged'] = any(z[name][i] < cls.ROBUST_Z_FLAG for name in metrics)
             table.append(row)
-        table.sort(key=lambda r: r['corr_median_log1p'])
+        table.sort(key=lambda r: r['corr_median_profile'])
 
         os.makedirs(os.path.dirname(cls.SAVE_CSV), exist_ok=True)
         with open(cls.SAVE_CSV, 'w', newline='') as f:
