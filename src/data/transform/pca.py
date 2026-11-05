@@ -28,6 +28,6 @@ def sweep_pca(X, k_list):
 
     results = {}
     for k in k_list:
-        explained_variance_ratio = variances[:k] / total_variance
+        explained_variance_ratio = variances[:k].sum() / total_variance
         results[k] = explained_variance_ratio
     return results
