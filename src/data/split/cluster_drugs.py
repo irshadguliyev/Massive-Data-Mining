@@ -23,7 +23,7 @@ class DrugClusters:
             raise ValueError('ChemBERTa embeddings contain non-finite values')
 
         x = StandardScaler().fit_transform(x)
-        info = {'entity': 'drugs', 'n': len(ids), 'n_dims': x.shape[1], 'transform': 'standardize', 'features': 'ChemBERTa, no PCA'}
+        info = {'entity': 'drugs', 'n': len(ids), 'n_dims': x.shape[1], 'transform': 'standardize', 'features': 'ChemBERTa embeddings'}
         return x, ids, info
 
     @classmethod

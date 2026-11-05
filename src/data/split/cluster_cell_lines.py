@@ -20,12 +20,12 @@ class CellLineClusters:
         cell_lines, _, _ = load_gdsc()
         ids = np.unique(cell_lines)
 
-        # tpm.pt is cell lines x genes (genes measured in every cell line)
-        x = np.log1p(torch.load(cls.TPM_PATH)[torch.from_numpy(ids)].numpy().astype(np.float64))
+        # tpm.pt is cell lines x genes (genes measured in every cell line), already log2(TPM + 1): no further log
+        x = torch.load(cls.TPM_PATH)[torch.from_numpy(ids)].numpy().astype(np.float64)
         nonconstant = x.std(axis=0) > 0
         x = StandardScaler().fit_transform(x[:, nonconstant])
         info = {'entity': 'cell lines', 'n': len(ids), 'n_genes': int(nonconstant.size), 'n_genes_used': int(nonconstant.sum()),
-                'transform': 'log1p -> drop zero-variance genes -> standardize', 'features': 'log1p TPM, no PCA'}
+                'transform': 'drop zero-variance genes -> standardize', 'features': 'tpm.pt rows (log2(TPM + 1))'}
         return x, ids, info
 
     @classmethod
@@ -49,7 +49,7 @@ class CellLineClusters:
         print(f"runtime {info['runtime_seconds']}s")
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Sweep k for k-means clustering of cell lines (TPM).')
+    parser = argparse.ArgumentParser(description='Sweep k for k-means clustering of cell lines (tpm.pt, log2(TPM + 1)).')
     parser.add_argument('--k-min', type=int, default=2)
     parser.add_argument('--k-max', type=int, default=30)
     parser.add_argument('--seed', type=int, default=42)
