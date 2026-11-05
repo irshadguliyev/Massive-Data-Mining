@@ -1,34 +1,33 @@
 import torch
 
-def pca(X, n_components):
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
+
+def pca(X, k):
     X_mean = X.mean(dim=0)
-    X_centered = X - X_mean
+    X -= X_mean
+    X = X.to(device)
 
-    U, S, V = torch.linalg.svd(X_centered, full_matrices=False)
-    components = V[:n_components]
+    S2, V = torch.lobpcg(X.T @ X, k=k, largest=True)
+    components = V[:k]
 
-    variances = (S ** 2) / (X.shape[0] - 1)
+    variances = S2 / (X.shape[0] - 1)
     total_variance = variances.sum()
-    explained_variance_ratio = variances[:n_components] / total_variance
-
+    explained_variance_ratio = variances[:k].sum() / total_variance
 
     return X_mean, components, explained_variance_ratio
 
-def sweep_pca(X, n_components_list):
+def sweep_pca(X, k_list):
     X_mean = X.mean(dim=0)
-    X_centered = X - X_mean
+    X -= X_mean
+    X = X.to(device)
+    print(X.shape)
 
-    U, S, V = torch.linalg.svd(X_centered, full_matrices=False)
-    variances = (S ** 2) / (X.shape[0] - 1)
+    S2, V = torch.lobpcg(X.T @ X, k=max(k_list), largest=True)
+    variances = S2 / (X.shape[0] - 1)
     total_variance = variances.sum()
 
-
     results = {}
-    for n_components in n_components_list:
-        explained_variance_ratio = variances[:n_components] / total_variance
-        
-        results[n_components] = {
-            'n_components': n_components,
-            'explained_variance_ratio': explained_variance_ratio
-        }
+    for k in k_list:
+        explained_variance_ratio = variances[:k] / total_variance
+        results[k] = explained_variance_ratio
     return results
