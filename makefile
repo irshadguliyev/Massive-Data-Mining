@@ -1,5 +1,6 @@
 CELL_K = 18
 DRUG_K = 9
+PCA_THRESHOLD = 0.99
 
 MAKEFLAGS += --always-make
 
@@ -23,10 +24,7 @@ split:
 	python -m src.data.split.test_split
 
 transform:
-	python -m src.data.transform.tpm_pca
-	python -m src.data.transform.fingerprint_pca
-	python -m src.data.transform.chemberta_pca
-	python -m src.data.transform.tpm_pca 200
-	python -m src.data.transform.fingerprint_pca 200
-	python -m src.data.transform.chemberta_pca 200
+	python -m src.data.transform.tpm_pca $(PCA_THRESHOLD)
+	python -m src.data.transform.fingerprint_pca $(PCA_THRESHOLD)
+	python -m src.data.transform.chemberta_pca $(PCA_THRESHOLD)
 
