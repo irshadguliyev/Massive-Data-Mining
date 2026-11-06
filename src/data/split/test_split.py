@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from ..preprocess.gdsc import GDSC
-from .gdsc_split import GDSCsplit, GDSCSplit
+from .gdsc_split import GDSCsplit
 from .split import TESTS, fold_names, check_split
 from .common import SPLIT_DIR
 
@@ -71,6 +71,8 @@ def main(split_dir):
     for name in TESTS:
         ds = GDSCsplit(name, split_dir=split_dir)
         loaded[f'test/{name}.pt'] = (ds.cell_lines, ds.drugs, ds.ic50)
+    test = GDSCsplit('test', split_dir=split_dir)
+    loaded['test'] = (test.cell_lines, test.drugs, test.ic50)
     for name in folds:
         for perm, sub in ((False, 'train'), (True, 'train_perm_tpm')):
             ds = GDSCsplit(name, perm_tpm=perm, split_dir=split_dir)
@@ -78,6 +80,10 @@ def main(split_dir):
 
     matches = all(loaded[f'test/{name}.pt'] == (cell_lines[indices[name]].tolist(), drugs[indices[name]].tolist(),
                                                 ic50[indices[name]].tolist()) for name in TESTS)
+    aggregate_test_matches = loaded['test'] == tuple(
+        sum((loaded[f'test/{name}.pt'][i] for name in TESTS), []) for i in range(3))
+    matches &= aggregate_test_matches
+    results["GDSCsplit('test') is all test subsets in order"] = aggregate_test_matches
     matches &= all(loaded[f'train/{name}.pt'] == (cell_lines[indices[name]].tolist(), drugs[indices[name]].tolist(),
                                                  ic50[indices[name]].tolist()) for name in folds)
     results['test and fold files equal gdsc.pt at indices.json rows'] = bool(matches)
@@ -99,8 +105,6 @@ def main(split_dir):
         results['perm_tpm=True with a test subset raises'] = False
     except ValueError:
         results['perm_tpm=True with a test subset raises'] = True
-    results['GDSCSplit alias is GDSCsplit'] = GDSCSplit is GDSCsplit
-
     checks = check_split(cell_lines, drugs, indices, metadata['held_out_drugs'], metadata['held_out_cell_lines'],
                          n_folds, loaded)
     results.update(checks)

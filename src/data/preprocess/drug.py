@@ -71,6 +71,7 @@ class Drug(Dataset):
         smiles_list = [] # idx -> smiles
         molecule_api = new_client.molecule
         for i, row in enumerate(values):
+            print(f'{i+1}/{len(values)}', end='\r')
             id = row[0]
             if id not in gdsc_ids:
                 continue

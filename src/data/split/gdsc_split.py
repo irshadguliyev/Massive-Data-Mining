@@ -22,12 +22,16 @@ class GDSCsplit(Dataset):
             if perm_tpm:
                 raise ValueError('test subsets are never permuted; perm_tpm=True only applies to train and folds')
             paths = [f'{split_dir}/test/{name}.pt']
+        elif name == 'test':
+            if perm_tpm:
+                raise ValueError('test subsets are never permuted; perm_tpm=True only applies to train and folds')
+            paths = [f'{split_dir}/test/{test}.pt' for test in self.TESTS]
         elif name == 'train':
             paths = [f'{split_dir}/{train_dir}/{fold}.pt' for fold in self.FOLDS]
         elif name in self.FOLDS:
             paths = [f'{split_dir}/{train_dir}/{name}.pt']
         else:
-            raise ValueError(f"name must be 'train', one of {self.FOLDS}, or one of {self.TESTS}")
+            raise ValueError(f"name must be 'train', 'test', one of {self.FOLDS}, or one of {self.TESTS}")
 
         self.cell_lines, self.drugs, self.ic50 = [], [], []
         for path in paths:
@@ -41,5 +45,3 @@ class GDSCsplit(Dataset):
 
     def __getitem__(self, idx):
         return self.cell_lines[idx], self.drugs[idx], self.ic50[idx]
-
-GDSCSplit = GDSCsplit
