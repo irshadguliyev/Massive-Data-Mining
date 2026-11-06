@@ -4,12 +4,12 @@ import sys
 
 import torch
 
-def sweep_pca(X, k_list):
+def sweep_pca(X):
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
     X = X.to(device)
     n, d = X.shape
-    k = min(max(k_list), n-1, d)
+    K = min(n-1, d)
 
     X_mean = X.mean(dim=0)
     X -= X_mean
@@ -17,7 +17,7 @@ def sweep_pca(X, k_list):
     
     if n >= d:
         U, S, V = torch.linalg.svd(X, full_matrices=False)
-        components = V[:k]
+        components = V[:K]
         variances = S.square() / (n - 1)
     else:
         L, U = torch.linalg.eigh(X @ X.T)
@@ -29,13 +29,13 @@ def sweep_pca(X, k_list):
         S_valid = S[valid]
         U_valid = U[:, valid]
         components = (X.T @ U_valid) / S_valid.unsqueeze(0)
-        components = components.T[:k]
+        components = components.T[:K]
         variances = L[valid] / (n - 1)
 
     total_variance = variances.sum()
 
     results = {}
-    for k in k_list:
+    for k in range(1, K + 1):
         explained_variance_ratio = variances[:k].sum() / total_variance
         results[k] = explained_variance_ratio.item()
     return results, X_mean, components
@@ -43,10 +43,7 @@ def sweep_pca(X, k_list):
 def save_pca_sweep(X, SWEEP_PATH, SAVE_PATH):
     if not os.path.exists(SWEEP_PATH):
         os.makedirs(os.path.dirname(SWEEP_PATH), exist_ok=True)
-    k_max = 200
-    if len(sys.argv) >= 2:
-        k_max = max(k_max, int(sys.argv[1]))
-    sweep, mean, components = sweep_pca(X, list(range(1, k_max + 1)))
+    sweep, mean, components = sweep_pca(X)
     with open(SWEEP_PATH, 'w') as f:
         writer = csv.writer(f)
         writer.writerow(['k', 'explained_variance_ratio'])
