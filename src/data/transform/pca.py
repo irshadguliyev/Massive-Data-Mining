@@ -6,22 +6,39 @@ import torch
 
 def sweep_pca(X, k_list):
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    print(device)
+
+    X = X.to(device)
+    n, d = X.shape
+    k = min(max(k_list), n-1, d)
 
     X_mean = X.mean(dim=0)
     X -= X_mean
-    X = X.to(device)
     print(X.shape)
+    
+    if n >= d:
+        U, S, V = torch.linalg.svd(X, full_matrices=False)
+        components = V[:k]
+        variances = S.square() / (n - 1)
+    else:
+        L, U = torch.linalg.eigh(X @ X.T)
+        L = L.flip(0).clamp(min=0)
+        U = U.flip(1)
+        S = L.sqrt()
+        tol = torch.finfo(X.dtype).eps * max(n, d) * S[0]
+        valid = S > tol
+        S_valid = S[valid]
+        U_valid = U[:, valid]
+        components = (X.T @ U_valid) / S_valid.unsqueeze(0)
+        components = components.T[:k]
+        variances = L[valid] / (n - 1)
 
-    S2, V = torch.lobpcg(X.T @ X, k=max(k_list), largest=True)
-    variances = S2 / (X.shape[0] - 1)
     total_variance = variances.sum()
 
     results = {}
     for k in k_list:
         explained_variance_ratio = variances[:k].sum() / total_variance
         results[k] = explained_variance_ratio.item()
-    return results, X_mean, V
+    return results, X_mean, components
 
 def save_pca_sweep(X, SWEEP_PATH, SAVE_PATH):
     if not os.path.exists(SWEEP_PATH):
@@ -40,4 +57,4 @@ def save_pca_sweep(X, SWEEP_PATH, SAVE_PATH):
         k = int(sys.argv[1])
         if not os.path.exists(SAVE_PATH):
             os.makedirs(os.path.dirname(SAVE_PATH), exist_ok=True)
-        torch.save((mean, components[:, :k]), SAVE_PATH)
+        torch.save((mean, components[:k]), SAVE_PATH)
