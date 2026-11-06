@@ -26,4 +26,7 @@ transform:
 	python -m src.data.transform.tpm_pca
 	python -m src.data.transform.fingerprint_pca
 	python -m src.data.transform.chemberta_pca
+	python -m src.data.transform.tpm_pca 200
+	python -m src.data.transform.fingerprint_pca 200
+	python -m src.data.transform.chemberta_pca 200
 

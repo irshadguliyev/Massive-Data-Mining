@@ -20,7 +20,7 @@ if __name__ == '__main__':
     if len(sys.argv) < 2:
         if not os.path.exists(SWEEP_PATH):
             os.makedirs(os.path.dirname(SWEEP_PATH), exist_ok=True)
-        sweep = sweep_pca(X, list(range(1, 101)))
+        sweep = sweep_pca(X, list(range(1, 201)))
         with open(SWEEP_PATH, 'w') as f:
             writer = csv.writer(f)
             writer.writerow(['k', 'explained_variance_ratio'])
