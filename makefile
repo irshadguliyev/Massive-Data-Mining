@@ -1,8 +1,8 @@
 CELL_K = 18
 DRUG_K = 9
 
-CELL_PCA = 190
-DRUG_PCA = 186
+CELL_PCA = 200
+DRUG_PCA = 190
 
 MAKEFLAGS += --always-make
 
