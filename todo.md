@@ -4,7 +4,7 @@
 - [x] (cell line, TPM)
 - [x] (drug name, ChemBERTa)
 - [x] (drug name, fingerprint)
-- [ ] (IC50, rand perm TPM, drug name)
+- [x] (IC50, rand perm TPM, drug name)
 
 ## Split
 - [x] K-means sweep & cluster drugs
@@ -13,9 +13,9 @@
 - [x] Create 5 folds
 
 ## Transform
-- [ ] PCA sweep & save components for TPM
-- [ ] PCA sweep & save components for ChemBERTa
-- [ ] PCA sweep & save components for Fingerprints
+- [x] PCA sweep & save components for TPM
+- [x] PCA sweep & save components for ChemBERTa
+- [x] PCA sweep & save components for Fingerprints
 
 
 # Models
