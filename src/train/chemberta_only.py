@@ -9,7 +9,7 @@ def main():
     train(
         Hyperparameters(
             weights_path='weights/chemberta/fold{}.pt',
-            output_path='output/chemberta.png',
+            output_path='output/train/chemberta.png',
             title='ChemBERTa cross-validation loss',
         ),
         None,

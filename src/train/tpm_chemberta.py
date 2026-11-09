@@ -10,7 +10,7 @@ def main():
     train(
         Hyperparameters(
             weights_path='weights/tpm_chemberta/fold{}.pt',
-            output_path='output/tpm_chemberta.png',
+            output_path='output/train/tpm_chemberta.png',
             title='TPM + ChemBERTa cross-validation loss',
         ),
         torch.load(TPM_PCA.SAVE_TENSOR),

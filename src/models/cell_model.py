@@ -6,7 +6,7 @@ class CellModel(nn.Module):
     DROPOUT = 0.1
 
     def __init__(self, cell_dim,
-            hidden_dim=256,
+            hidden_dim=512,
         ):
         super().__init__()
 

@@ -10,7 +10,7 @@ def main():
     train(
         Hyperparameters(
             weights_path='weights/chemberta_rand_perm_tpm/fold{}.pt',
-            output_path='output/chemberta_rand_perm_tpm.png',
+            output_path='output/train/chemberta_rand_perm_tpm.png',
             title='ChemBERTa + randomly permuted TPM cross-validation loss',
             perm_tpm=True,
         ),

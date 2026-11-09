@@ -10,7 +10,7 @@ def main():
     train(
         Hyperparameters(
             weights_path='weights/tpm_fingerprint/fold{}.pt',
-            output_path='output/tpm_fingerprint.png',
+            output_path='output/train/tpm_fingerprint.png',
             title='TPM + fingerprint cross-validation loss',
         ),
         torch.load(TPM_PCA.SAVE_TENSOR),
