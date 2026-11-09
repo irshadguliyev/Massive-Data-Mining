@@ -3,7 +3,7 @@ import torch.nn as nn
 from .blocks import LinearBlock, ResBlock
 
 class FullModel(nn.Module):
-    DROPOUT = 0.2
+    DROPOUT = 0.1
 
     def __init__(self, cell_dim, drug_dim,
             latent_dim=256,

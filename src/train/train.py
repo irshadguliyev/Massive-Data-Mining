@@ -18,8 +18,10 @@ class Hyperparameters:
     epochs: int = 100
     batch_size: int = 32
     learning_rate: float = 0.01
-    weight_decay: float = 1e-4
+    weight_decay: float = 1e-5
     num_workers: int = 4
+    scheduler_factor: float = 0.5
+    scheduler_patience: int = 4
     perm_tpm: bool = False
 
 
@@ -153,6 +155,15 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
         )
         for model in models
     ]
+    schedulers = [
+        torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer,
+            mode='min',
+            factor=hyperparameters.scheduler_factor,
+            patience=hyperparameters.scheduler_patience,
+        )
+        for optimizer in optimizers
+    ]
     best_validation_losses = [float('inf')] * len(models)
     history = {'train': [], 'validation': []}
     fig, axis = plt.subplots()
@@ -160,8 +171,13 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
     for epoch in range(1, hyperparameters.epochs + 1):
         fold_train_losses = []
         fold_validation_losses = []
-        for fold, ((training_loader, validation_loader), model, optimizer) in enumerate(
-            zip(loaders, models, optimizers), start=1
+        for fold, (
+            (training_loader, validation_loader),
+            model,
+            optimizer,
+            scheduler,
+        ) in enumerate(
+            zip(loaders, models, optimizers, schedulers), start=1
         ):
             train_loss = _run_epoch(
                 model,
@@ -182,6 +198,7 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
             )
             fold_train_losses.append(train_loss)
             fold_validation_losses.append(validation_loss)
+            scheduler.step(validation_loss)
             if validation_loss < best_validation_losses[fold - 1]:
                 best_validation_losses[fold - 1] = validation_loss
                 torch.save(
