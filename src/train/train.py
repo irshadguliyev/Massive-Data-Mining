@@ -1,0 +1,200 @@
+from dataclasses import dataclass
+import os
+
+import matplotlib.pyplot as plt
+import torch
+from torch.utils.data import ConcatDataset, DataLoader
+
+from src.models.cell_model import CellModel
+from src.models.drug_model import DrugModel
+from src.models.full_model import FullModel
+
+
+@dataclass(frozen=True)
+class Hyperparameters:
+    epochs: int
+    batch_size: int
+    learning_rate: float
+    weights_path: str
+    output_path: str
+    title: str
+    perm_tpm: bool = False
+
+
+def _make_loaders(hyperparameters, dataset):
+    folds = [
+        dataset(f'fold{i}', perm_tpm=hyperparameters.perm_tpm)
+        for i in range(1, 6)
+    ]
+    loaders = []
+    for validation_fold, validation_dataset in enumerate(folds):
+        training_dataset = ConcatDataset(
+            folds[:validation_fold] + folds[validation_fold + 1:]
+        )
+        loaders.append((
+            DataLoader(
+                training_dataset,
+                batch_size=hyperparameters.batch_size,
+                shuffle=True,
+            ),
+            DataLoader(
+                validation_dataset,
+                batch_size=hyperparameters.batch_size,
+            ),
+        ))
+    return loaders
+
+
+def _make_model(cell_features, drug_features):
+    if cell_features is not None and drug_features is not None:
+        return FullModel(
+            cell_dim=cell_features.shape[1],
+            drug_dim=drug_features.shape[1],
+        )
+    if cell_features is not None:
+        return CellModel(cell_dim=cell_features.shape[1])
+    if drug_features is not None:
+        return DrugModel(drug_dim=drug_features.shape[1])
+    raise ValueError('At least one feature tensor is required')
+
+
+def _run_epoch(
+    model,
+    loader,
+    cell_features,
+    drug_features,
+    loss_function,
+    optimizer=None,
+    device='cpu',
+):
+    is_training = optimizer is not None
+    model.train(is_training)
+    total_loss = 0.0
+    total_samples = 0
+
+    context = torch.enable_grad() if is_training else torch.no_grad()
+    with context:
+        for cell_indices, drug_indices, labels in loader:
+            cell_indices = cell_indices.to(device=device, dtype=torch.long)
+            drug_indices = drug_indices.to(device=device, dtype=torch.long)
+            labels = labels.to(device=device, dtype=torch.float32).view(-1, 1)
+
+            cell = None if cell_features is None else cell_features[cell_indices]
+            drug = None if drug_features is None else drug_features[drug_indices]
+            if cell is not None and drug is not None:
+                predictions = model(cell, drug)
+            elif cell is not None:
+                predictions = model(cell)
+            else:
+                predictions = model(drug)
+            loss = loss_function(predictions, labels)
+
+            if is_training:
+                optimizer.zero_grad()
+                loss.backward()
+                optimizer.step()
+
+            samples = labels.size(0)
+            total_loss += loss.item() * samples
+            total_samples += samples
+
+    if total_samples == 0:
+        raise ValueError('Cannot run an epoch with an empty data loader')
+    return total_loss / total_samples
+
+
+def _update_plot(fig, axis, history, hyperparameters):
+    axis.clear()
+    epochs = range(1, len(history['train']) + 1)
+    axis.plot(epochs, history['train'], label='train')
+    axis.plot(epochs, history['validation'], label='validation')
+    axis.set_xlabel('Epoch')
+    axis.set_ylabel('MSE loss')
+    axis.set_title(hyperparameters.title)
+    axis.grid(True, alpha=0.3)
+    axis.legend()
+    fig.tight_layout()
+    fig.savefig(hyperparameters.output_path, dpi=150)
+
+
+def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
+    """Train one five-fold cross-validation ensemble.
+
+    ``gdsc_dataset`` is the dataset class or factory used to construct
+    ``fold1`` through ``fold5``. Feature tensors may be ``None`` for an
+    ablation that does not use that feature type.
+    """
+    os.makedirs(os.path.dirname(hyperparameters.output_path), exist_ok=True)
+    os.makedirs(os.path.dirname(hyperparameters.weights_path), exist_ok=True)
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    print(f'Training on {device}')
+    cell_features = (
+        None if cell_features is None else cell_features.float().to(device)
+    )
+    drug_features = (
+        None if drug_features is None else drug_features.float().to(device)
+    )
+    loaders = _make_loaders(hyperparameters, gdsc_dataset)
+    loss_function = torch.nn.MSELoss()
+    models = [
+        _make_model(cell_features, drug_features).to(device)
+        for _ in loaders
+    ]
+    optimizers = [
+        torch.optim.Adam(model.parameters(), lr=hyperparameters.learning_rate)
+        for model in models
+    ]
+    best_validation_losses = [float('inf')] * len(models)
+    history = {'train': [], 'validation': []}
+    fig, axis = plt.subplots()
+
+    for epoch in range(1, hyperparameters.epochs + 1):
+        fold_train_losses = []
+        fold_validation_losses = []
+        for fold, ((training_loader, validation_loader), model, optimizer) in enumerate(
+            zip(loaders, models, optimizers), start=1
+        ):
+            train_loss = _run_epoch(
+                model,
+                training_loader,
+                cell_features,
+                drug_features,
+                loss_function,
+                optimizer,
+                device,
+            )
+            validation_loss = _run_epoch(
+                model,
+                validation_loader,
+                cell_features,
+                drug_features,
+                loss_function,
+                device=device,
+            )
+            fold_train_losses.append(train_loss)
+            fold_validation_losses.append(validation_loss)
+            if validation_loss < best_validation_losses[fold - 1]:
+                best_validation_losses[fold - 1] = validation_loss
+                torch.save(
+                    model.state_dict(),
+                    hyperparameters.weights_path.format(fold),
+                )
+
+        train_loss = sum(fold_train_losses) / len(fold_train_losses)
+        validation_loss = sum(fold_validation_losses) / len(fold_validation_losses)
+        history['train'].append(train_loss)
+        history['validation'].append(validation_loss)
+        fold_train = ', '.join(f'{loss:.4f}' for loss in fold_train_losses)
+        fold_validation = ', '.join(
+            f'{loss:.4f}' for loss in fold_validation_losses
+        )
+        print(
+            f'Epoch {epoch:03d}/{hyperparameters.epochs} | '
+            f'train={train_loss:.4f} (folds: {fold_train}) | '
+            f'validation={validation_loss:.4f} (folds: {fold_validation})',
+            flush=True,
+        )
+        _update_plot(fig, axis, history, hyperparameters)
+
+    plt.close(fig)

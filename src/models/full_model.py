@@ -9,7 +9,7 @@ class FullModel(nn.Module):
             latent_dim=256,
             final_hidden_dim=512,
             cell_hidden_dim=512,
-            drug_hidden_dim=1024
+            drug_hidden_dim=512
         ):
         super().__init__()
         

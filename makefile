@@ -6,7 +6,7 @@ DRUG_PCA = 190
 
 MAKEFLAGS += --always-make
 
-all: data
+all: data train
 
 # DATA
 data: preprocess split transform
@@ -30,3 +30,10 @@ transform:
 	python -m src.data.transform.fingerprint_pca $(DRUG_PCA)
 	python -m src.data.transform.chemberta_pca $(DRUG_PCA)
 
+# TRAIN
+train:
+	python -m src.train.tpm_chemberta
+	python -m src.train.tpm_fingerprint
+	python -m src.train.chemberta_only
+	python -m src.train.tpm_only
+	python -m src.train.chemberta_rand_perm_tpm
