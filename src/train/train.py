@@ -15,7 +15,7 @@ class Hyperparameters:
     weights_path: str
     output_path: str
     title: str
-    epochs: int = 100
+    early_stopping_patience: int = 10
     batch_size: int = 32
     learning_rate: float = 0.01
     weight_decay: float = 1e-5
@@ -165,12 +165,16 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
         for optimizer in optimizers
     ]
     best_validation_losses = [float('inf')] * len(models)
+    epochs_without_improvement = [0] * len(models)
+    stopped_folds = [False] * len(models)
+    fold_train_losses = [float('inf')] * len(models)
+    fold_validation_losses = [float('inf')] * len(models)
     history = {'train': [], 'validation': []}
     fig, axis = plt.subplots()
 
-    for epoch in range(1, hyperparameters.epochs + 1):
-        fold_train_losses = []
-        fold_validation_losses = []
+    epoch = 0
+    while not all(stopped_folds):
+        epoch += 1
         for fold, (
             (training_loader, validation_loader),
             model,
@@ -179,6 +183,9 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
         ) in enumerate(
             zip(loaders, models, optimizers, schedulers), start=1
         ):
+            fold_index = fold - 1
+            if stopped_folds[fold_index]:
+                continue
             train_loss = _run_epoch(
                 model,
                 training_loader,
@@ -196,15 +203,23 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
                 loss_function,
                 device=device,
             )
-            fold_train_losses.append(train_loss)
-            fold_validation_losses.append(validation_loss)
+            fold_train_losses[fold_index] = train_loss
+            fold_validation_losses[fold_index] = validation_loss
             scheduler.step(validation_loss)
-            if validation_loss < best_validation_losses[fold - 1]:
-                best_validation_losses[fold - 1] = validation_loss
+            if validation_loss < best_validation_losses[fold_index]:
+                best_validation_losses[fold_index] = validation_loss
+                epochs_without_improvement[fold_index] = 0
                 torch.save(
                     model.state_dict(),
                     hyperparameters.weights_path.format(fold),
                 )
+            else:
+                epochs_without_improvement[fold_index] += 1
+                if (
+                    epochs_without_improvement[fold_index]
+                    >= hyperparameters.early_stopping_patience
+                ):
+                    stopped_folds[fold_index] = True
 
         train_loss = sum(fold_train_losses) / len(fold_train_losses)
         validation_loss = sum(fold_validation_losses) / len(fold_validation_losses)
@@ -215,7 +230,7 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
             f'{loss:.4f}' for loss in fold_validation_losses
         )
         print(
-            f'Epoch {epoch:03d}/{hyperparameters.epochs} | '
+            f'Epoch {epoch:03d} | '
             f'train={train_loss:.4f} (folds: {fold_train}) | '
             f'validation={validation_loss:.4f} (folds: {fold_validation})',
             flush=True,
