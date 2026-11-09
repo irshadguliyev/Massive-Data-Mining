@@ -8,9 +8,6 @@ from src.train.train import Hyperparameters, train
 def main():
     train(
         Hyperparameters(
-            epochs=100,
-            batch_size=32,
-            learning_rate=0.01,
             weights_path='weights/tpm/fold{}.pt',
             output_path='output/tpm.png',
             title='TPM cross-validation loss',

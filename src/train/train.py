@@ -12,12 +12,14 @@ from src.models.full_model import FullModel
 
 @dataclass(frozen=True)
 class Hyperparameters:
-    epochs: int
-    batch_size: int
-    learning_rate: float
     weights_path: str
     output_path: str
     title: str
+    epochs: int = 100
+    batch_size: int = 32
+    learning_rate: float = 0.01
+    weight_decay: float = 1e-4
+    num_workers: int = 4
     perm_tpm: bool = False
 
 
@@ -36,10 +38,12 @@ def _make_loaders(hyperparameters, dataset):
                 training_dataset,
                 batch_size=hyperparameters.batch_size,
                 shuffle=True,
+                num_workers=hyperparameters.num_workers,
             ),
             DataLoader(
                 validation_dataset,
                 batch_size=hyperparameters.batch_size,
+                num_workers=hyperparameters.num_workers,
             ),
         ))
     return loaders
@@ -142,7 +146,11 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
         for _ in loaders
     ]
     optimizers = [
-        torch.optim.Adam(model.parameters(), lr=hyperparameters.learning_rate)
+        torch.optim.Adam(
+            model.parameters(),
+            lr=hyperparameters.learning_rate,
+            weight_decay=hyperparameters.weight_decay,
+        )
         for model in models
     ]
     best_validation_losses = [float('inf')] * len(models)
