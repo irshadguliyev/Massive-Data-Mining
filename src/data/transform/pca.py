@@ -12,7 +12,7 @@ def sweep_pca(X):
     K = min(n-1, d)
 
     X_mean = X.mean(dim=0)
-    X -= X_mean
+    X = X - X_mean
     print(X.shape)
     
     if n >= d:
@@ -40,7 +40,7 @@ def sweep_pca(X):
         results[k] = explained_variance_ratio.item()
     return results, X_mean, components
 
-def save_pca_sweep(X, SWEEP_PATH, SAVE_PATH):
+def save_pca_sweep(X, SWEEP_PATH, PCA_PATH, SAVE_PATH, dataset):
     if not os.path.exists(SWEEP_PATH):
         os.makedirs(os.path.dirname(SWEEP_PATH), exist_ok=True)
     sweep, mean, components = sweep_pca(X)
@@ -52,6 +52,11 @@ def save_pca_sweep(X, SWEEP_PATH, SAVE_PATH):
 
     if len(sys.argv) >= 2:
         k = int(sys.argv[1])
-        if not os.path.exists(SAVE_PATH):
-            os.makedirs(os.path.dirname(SAVE_PATH), exist_ok=True)
-        torch.save((mean, components[:k]), SAVE_PATH)
+        components = components[:k]
+        if not os.path.exists(PCA_PATH):
+            os.makedirs(os.path.dirname(PCA_PATH), exist_ok=True)
+        torch.save((mean, components), PCA_PATH)
+
+        data = dataset[:]
+        dataset_transformed = (data - mean) @ components.T
+        torch.save(dataset_transformed, SAVE_PATH)
