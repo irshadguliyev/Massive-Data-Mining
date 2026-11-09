@@ -134,7 +134,8 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
     os.makedirs(os.path.dirname(hyperparameters.weights_path), exist_ok=True)
 
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    print(f'Training on {device}')
+    print(hyperparameters.title)
+    print(f'\tTraining on {device}')
     cell_features = (
         None if cell_features is None else cell_features.float().to(device)
     )
@@ -147,6 +148,7 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
         _make_model(cell_features, drug_features).to(device)
         for _ in loaders
     ]
+    print(f'\tNumber of parameters: {sum(p.numel() for p in models[0].parameters()):,}')
     optimizers = [
         torch.optim.Adam(
             model.parameters(),
@@ -230,9 +232,9 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
             f'{loss:.4f}' for loss in fold_validation_losses
         )
         print(
-            f'Epoch {epoch:03d} | '
-            f'train={train_loss:.4f} (folds: {fold_train}) | '
-            f'validation={validation_loss:.4f} (folds: {fold_validation})',
+            f'\tEpoch {epoch:03d} | ',
+            f'train={train_loss:.4f} (min: {min(fold_train_losses):.4f}, max: {max(fold_train_losses):.4f}) | ',
+            f'validation={validation_loss:.4f} (min: {min(fold_validation_losses):.4f}, max: {max(fold_validation_losses):.4f})',
             flush=True,
         )
         _update_plot(fig, axis, history, hyperparameters)
