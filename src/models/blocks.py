@@ -5,17 +5,17 @@ import torch.nn.functional as F
 class ResBlock(nn.Module):
     ACTIVATION = nn.LeakyReLU
 
-    def __init__(self, in_features, out_features):
+    def __init__(self, features):
         super().__init__()
-        self.in_features = in_features
-        self.out_features = out_features
+        self.in_features = features
+        self.out_features = features
 
         self.block = nn.Sequential(
-            nn.Linear(in_features, out_features),
-            nn.BatchNorm1d(out_features),
+            nn.Linear(features, features),
+            nn.BatchNorm1d(features),
             self.ACTIVATION(),
-            nn.Linear(out_features, out_features),
-            nn.BatchNorm1d(out_features)
+            nn.Linear(features, features),
+            nn.BatchNorm1d(features)
         )
 
         self.activation = self.ACTIVATION()

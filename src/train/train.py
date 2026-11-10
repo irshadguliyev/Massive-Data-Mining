@@ -19,6 +19,7 @@ class Hyperparameters:
     batch_size: int = 32
     learning_rate: float = 0.01
     weight_decay: float = 1e-5
+    dropout: float = 0.0
     num_workers: int = 4
     scheduler_factor: float = 0.5
     scheduler_patience: int = 4
@@ -51,16 +52,17 @@ def _make_loaders(hyperparameters, dataset):
     return loaders
 
 
-def _make_model(cell_features, drug_features):
+def _make_model(cell_features, drug_features, dropout):
     if cell_features is not None and drug_features is not None:
         return FullModel(
             cell_dim=cell_features.shape[1],
             drug_dim=drug_features.shape[1],
+            dropout=dropout,
         )
     if cell_features is not None:
-        return CellModel(cell_dim=cell_features.shape[1])
+        return CellModel(cell_dim=cell_features.shape[1], dropout=dropout)
     if drug_features is not None:
-        return DrugModel(drug_dim=drug_features.shape[1])
+        return DrugModel(drug_dim=drug_features.shape[1], dropout=dropout)
     raise ValueError('At least one feature tensor is required')
 
 
@@ -145,7 +147,11 @@ def train(hyperparameters, cell_features, drug_features, gdsc_dataset):
     loaders = _make_loaders(hyperparameters, gdsc_dataset)
     loss_function = torch.nn.MSELoss()
     models = [
-        _make_model(cell_features, drug_features).to(device)
+        _make_model(
+            cell_features,
+            drug_features,
+            hyperparameters.dropout,
+        ).to(device)
         for _ in loaders
     ]
     print(f'\tNumber of parameters: {sum(p.numel() for p in models[0].parameters()):,}')
