@@ -3,8 +3,6 @@ import torch.nn as nn
 from .blocks import LinearBlock, ResBlock
 
 class CellModel(nn.Module):
-    DROPOUT = 0.0
-
     def __init__(self, cell_dim,
             hidden_dim1=1024,
             hidden_dim2=512,

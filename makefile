@@ -38,7 +38,7 @@ train:
 	python -m src.train.tpm_only
 	python -m src.train.chemberta_rand_perm_tpm
 
-#CALIBRATE
+# CALIBRATE
 calibrate:
 	python -m src.calibrate.tpm_chemberta
 	python -m src.calibrate.tpm_fingerprint

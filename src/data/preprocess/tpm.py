@@ -25,8 +25,7 @@ class TPM(Dataset):
         tensor = torch.tensor(values, dtype=torch.float32).T
         complete = torch.isfinite(tensor).all(dim=0)
         tensor = tensor[:, complete].contiguous()
-        if not os.path.exists(cls.SAVE_TENSOR):
-            os.makedirs(os.path.dirname(cls.SAVE_TENSOR), exist_ok=True)
+        os.makedirs(os.path.dirname(cls.SAVE_TENSOR), exist_ok=True)
         torch.save(tensor, cls.SAVE_TENSOR)
 
         kept = [{'gene_id': gene_id, 'ensembl_gene_id': ensembl_id, 'gene_symbol': symbol}
@@ -35,8 +34,7 @@ class TPM(Dataset):
             json.dump(kept, f)
 
         ids = {id_value: i for i, id_value in enumerate(id_values)}
-        if not os.path.exists(cls.SAVE_MAP):
-            os.makedirs(os.path.dirname(cls.SAVE_MAP), exist_ok=True)
+        os.makedirs(os.path.dirname(cls.SAVE_MAP), exist_ok=True)
         with open(cls.SAVE_MAP, 'w') as f:
             json.dump(ids, f)
 

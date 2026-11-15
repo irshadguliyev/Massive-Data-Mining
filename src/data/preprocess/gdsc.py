@@ -47,8 +47,7 @@ class GDSC(Dataset):
             drugs.append(drug)
             ic50.append(float(ic50_value))
 
-        if not os.path.exists(cls.SAVE_PATH):
-            os.makedirs(os.path.dirname(cls.SAVE_PATH), exist_ok=True)
+        os.makedirs(os.path.dirname(cls.SAVE_PATH), exist_ok=True)
         torch.save([cell_lines, drugs, ic50], cls.SAVE_PATH)
 
         print(len(ic50_original), len(ic50), f'({n_excluded} QC-excluded rows dropped)')

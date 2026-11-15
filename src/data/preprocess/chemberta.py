@@ -28,8 +28,7 @@ class Chemberta(Dataset):
                 embeddings.append(embedding.squeeze())
 
         tensor = torch.stack(embeddings)
-        if not os.path.exists(os.path.dirname(cls.SAVE_TENSOR)):
-            os.makedirs(os.path.dirname(cls.SAVE_TENSOR))
+        os.makedirs(os.path.dirname(cls.SAVE_TENSOR), exist_ok=True)
         torch.save(tensor, cls.SAVE_TENSOR)
 
         print(tensor.shape)
