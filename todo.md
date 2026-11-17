@@ -42,12 +42,12 @@ For each variant:
 
 # Testing
 For each variant:
-  - [ ] Test accuracy
-  - [ ] Test calibration
-  - [ ] Plot performance & calibration:
-    - [ ] Globally
-    - [ ] Per-drug
-    - [ ] Per-cell-line
+  - [x] Test accuracy
+  - [x] Test calibration
+  - [x] Plot performance & calibration:
+    - [x] Globally
+    - [x] Per-drug
+    - [x] Per-cell-line
 
 
 # Write-up

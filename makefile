@@ -6,7 +6,7 @@ DRUG_PCA = 190
 
 MAKEFLAGS += --always-make
 
-all: data train calibrate
+all: data train calibrate test
 
 # DATA
 data: preprocess split transform
@@ -47,3 +47,7 @@ calibrate:
 	python -m src.calibrate.fingerprint_only
 	python -m src.calibrate.tpm_only
 	python -m src.calibrate.chemberta_rand_perm_tpm
+
+# TEST
+test:
+	python -m src.test.test
