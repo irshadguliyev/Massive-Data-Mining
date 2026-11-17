@@ -19,7 +19,7 @@ class Hyperparameters:
     batch_size: int = 32
     learning_rate: float = 0.01
     weight_decay: float = 1e-5
-    dropout: float = 0.0
+    dropout: float = 0.1
     num_workers: int = 4
     scheduler_factor: float = 0.5
     scheduler_patience: int = 4

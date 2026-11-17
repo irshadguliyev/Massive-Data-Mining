@@ -27,16 +27,17 @@
 # Training
 ## Train Sub-models
 Variants:
-- [ ] f(ChemBERTa, TPM)
-- [ ] f(fingerprint, TPM)
-- [ ] f(ChemBERTa)
-- [ ] f(TPM)
-- [ ] f(ChemBERTa, rand perm TPM)
+- [x] f(ChemBERTa, TPM)
+- [x] f(fingerprint, TPM)
+- [x] f(ChemBERTa)
+- [x] f(fingerprint)
+- [x] f(TPM)
+- [x] f(ChemBERTa, rand perm TPM)
 
 ## Calibrate
 For each variant:
-- [ ] Create ensemble models
-- [ ] Calibrate each ensemble with CV+
+- [x] Create ensemble models
+- [x] Calibrate each ensemble with CV+
 
 
 # Testing
