@@ -20,6 +20,12 @@ import numpy as np
 
 
 SUBSETS = ("test_id", "unseen_drug", "unseen_cell", "unseen_both")
+SUBSET_COLORS = {
+    "test_id": "#2a78d6",
+    "unseen_drug": "#ff7f0e",
+    "unseen_cell": "#2ca02c",
+    "unseen_both": "#9467bd",
+}
 DEFAULT_VARIANTS = (
     "tpm_chemberta",
     "tpm_fingerprint",
@@ -64,6 +70,8 @@ def _validate(data, path):
         raise ValueError(f"{path} contains no test rows")
     if not all(np.isfinite(data[key]).all() for key in ("target", "prediction", "lower", "upper")):
         raise ValueError(f"{path} contains non-finite target, prediction, or interval values")
+    if np.any(data["lower"] > data["upper"]):
+        raise ValueError(f"{path} contains intervals where lower exceeds upper")
     alpha = float(data["alpha"])
     if not 0 < alpha < 1:
         raise ValueError(f"{path} has invalid alpha={alpha}")
@@ -134,6 +142,15 @@ def _write_summary(path, rows):
         output.write("Test accuracy and CV+ calibration\n\n")
         output.write("Metrics: RMSE, MAE, R2, coverage, absolute coverage error, and mean interval width.\n")
         output.write("Coverage target is read from each calibration artifact (1 - alpha).\n\n")
+        target_coverages = sorted({
+            row["target_coverage"] for row in global_rows
+        })
+        if target_coverages:
+            output.write(
+                "Target coverage: "
+                + ", ".join(f"{coverage:.4f}" for coverage in target_coverages)
+                + "\n\n"
+            )
         output.write(
             f"{'Variant':<27} {'Subset':<15} {'n':>7} {'RMSE':>8} {'MAE':>8} "
             f"{'R2':>8} {'Coverage':>10} {'Width':>10}\n"
@@ -147,49 +164,134 @@ def _write_summary(path, rows):
             )
 
 
-def _plot_level(rows, level, path, variant):
+def _plot_global_error(rows, path, variant):
+    selected = [
+        row for row in rows
+        if row["level"] == "global" and row["variant"] == variant
+    ]
+    figure, axis = plt.subplots(figsize=(6, 6))
+    x = np.arange(len(selected))
+    axis.bar(x, [row["rmse"] for row in selected], color="#d62728")
+    axis.set_xticks(x, [row["subset"] for row in selected], rotation=45, ha="right")
+    axis.set_ylabel("RMSE")
+    axis.set_xlabel("Test subset")
+    axis.set_title("Global test error")
+    axis.grid(axis="y", alpha=0.25)
+    figure.tight_layout()
+    figure.savefig(path, dpi=150)
+    plt.close(figure)
+
+
+def _plot_global_calibration(rows, path, variant):
+    selected = [
+        row for row in rows
+        if row["level"] == "global" and row["variant"] == variant
+    ]
+    figure, coverage_axis = plt.subplots(figsize=(6, 6))
+    width_axis = coverage_axis.twinx()
+    x = np.arange(len(selected))
+    width = 0.35
+
+    coverage_axis.bar(
+        x - width / 2,
+        [row["coverage"] for row in selected],
+        width,
+        color="#1baf7a",
+    )
+    width_axis.bar(
+        x + width / 2,
+        [row["mean_width"] for row in selected],
+        width,
+        color="#2a78d6",
+    )
+    if selected:
+        coverage_axis.axhline(
+            selected[0]["target_coverage"],
+            color="#eb6834",
+            linestyle="--",
+        )
+
+    coverage_axis.set_xticks(x, [row["subset"] for row in selected], rotation=45, ha="right")
+    coverage_axis.set_xlabel("Test subset")
+    coverage_axis.set_ylabel("Coverage", color="#1baf7a")
+    coverage_axis.set_ylim(0, 1)
+    width_axis.set_ylabel("Mean interval length", color="#2a78d6")
+    coverage_axis.set_title("Global calibration")
+    coverage_axis.grid(axis="y", alpha=0.25)
+    figure.tight_layout()
+    figure.savefig(path, dpi=150)
+    plt.close(figure)
+
+
+def _plot_entity_rmse_vs_error(rows, level, path, variant, data_dir):
+    """Plot absolute individual errors against their entity-level RMSE."""
     selected = [row for row in rows if row["level"] == level and row["variant"] == variant]
-    subsets = list(dict.fromkeys(row["subset"] for row in selected))
-    if level == "global":
-        selected = [row for row in selected]
-        x_labels = [row["subset"] for row in selected]
-        x = np.arange(len(selected))
-        figure, axes = plt.subplots(1, 2, figsize=(max(12, len(selected) * 0.65), 5))
-        axes[0].bar(x, [row["rmse"] for row in selected], color="#2a78d6")
-        axes[0].set_ylabel("RMSE")
-        axes[0].set_title("Test accuracy")
-        axes[1].bar(x, [row["coverage"] for row in selected], color="#1baf7a")
-        axes[1].axhline(selected[0]["target_coverage"], color="#eb6834", linestyle="--", label="target")
-        axes[1].set_ylabel("Coverage")
-        axes[1].set_ylim(0, 1)
-        axes[1].set_title("CV+ calibration")
-        axes[1].legend(frameon=False)
-        for axis in axes:
-            axis.set_xticks(x, x_labels, rotation=75, ha="right", fontsize=7)
-            axis.grid(axis="y", alpha=0.25)
-    else:
-        figure, axes = plt.subplots(1, 2, figsize=(13, 5))
-        for subset in subsets:
-            group = [row for row in selected if row["subset"] == subset]
-            axes[0].scatter(
-                [row["n"] for row in group], [row["rmse"] for row in group],
-                s=10, alpha=0.55, label=subset,
-            )
-            axes[1].scatter(
-                [row["n"] for row in group], [row["coverage"] for row in group],
-                s=10, alpha=0.55, label=subset,
-            )
-        axes[0].set_ylabel("Group RMSE")
-        axes[0].set_title(f"Per-{level.replace('_', '-')}: accuracy")
-        axes[1].set_ylabel("Group coverage")
-        axes[1].set_ylim(0, 1)
-        axes[1].set_title(f"Per-{level.replace('_', '-')}: calibration")
-        axes[1].axhline(selected[0]["target_coverage"], color="#eb6834", linestyle="--", label="target")
-        for axis in axes:
-            axis.set_xlabel("Rows in group")
-            axis.grid(alpha=0.25)
-        axes[1].legend(frameon=False, fontsize=7, loc="best")
-    figure.suptitle(f"{variant}: test performance and calibration", x=0.02, ha="left")
+    figure, axis = plt.subplots(figsize=(8, 6))
+    entity_key = "drug" if level == "drug" else "cell"
+    entity_label = "Drug" if level == "drug" else "Cell line"
+    labeled_subsets = set()
+    for subset in dict.fromkeys(row["subset"] for row in selected):
+        artifact = os.path.join(data_dir, variant, f"{subset}.npz")
+        if not os.path.exists(artifact):
+            continue
+        with np.load(artifact) as data:
+            errors = np.abs(np.asarray(data["target"]) - np.asarray(data["prediction"]))
+            entities = np.asarray(data[entity_key])
+        for entity_row in (row for row in selected if row["subset"] == subset):
+            if entity_row["entity"] == "all":
+                continue
+            entity = int(entity_row["entity"])
+            entity_errors = errors[entities == entity]
+            if len(entity_errors):
+                axis.scatter(
+                    np.full(len(entity_errors), entity_row["rmse"]),
+                    entity_errors,
+                    s=8,
+                    alpha=0.35,
+                    color=SUBSET_COLORS[subset],
+                    label=subset if subset not in labeled_subsets else None,
+                )
+                labeled_subsets.add(subset)
+    axis.set_xlabel(f"{entity_label} RMSE")
+    axis.set_ylabel("Absolute individual prediction error")
+    axis.set_title(f"{entity_label} RMSE vs individual prediction error")
+    axis.grid(alpha=0.25)
+    if labeled_subsets:
+        axis.legend(frameon=False, fontsize=7)
+    figure.tight_layout()
+    figure.savefig(path, dpi=150)
+    plt.close(figure)
+
+
+def _plot_entity_calibration(rows, level, path, variant):
+    """Plot each entity's coverage/width ratio against entity RMSE."""
+    selected = [
+        row for row in rows
+        if row["level"] == level and row["variant"] == variant
+    ]
+    entity_label = "Drug" if level == "drug" else "Cell line"
+    figure, axis = plt.subplots(figsize=(8, 6))
+    for subset in dict.fromkeys(row["subset"] for row in selected):
+        group = [row for row in selected if row["subset"] == subset]
+        ratios = [
+            row["coverage"] / row["mean_width"]
+            if row["mean_width"] > 0
+            else float("nan")
+            for row in group
+        ]
+        axis.scatter(
+            [row["rmse"] for row in group],
+            ratios,
+            s=20,
+            alpha=0.65,
+            color=SUBSET_COLORS[subset],
+            label=subset,
+        )
+    axis.set_xlabel(f"{entity_label} RMSE")
+    axis.set_ylabel("Coverage / interval length")
+    axis.set_title(f"{entity_label} RMSE vs coverage / interval length")
+    axis.grid(alpha=0.25)
+    axis.legend(frameon=False, fontsize=7)
     figure.tight_layout()
     figure.savefig(path, dpi=150)
     plt.close(figure)
@@ -208,9 +310,45 @@ def evaluate(config, variants):
     _write_summary(os.path.join(config.output_dir, "summary.txt"), rows)
     for variant in variants:
         variant_dir = os.path.join(config.output_dir, variant)
-        os.makedirs(variant_dir, exist_ok=True)
-        for level in LEVELS:
-            _plot_level(rows, level, os.path.join(variant_dir, f"{level}.png"), variant)
+        global_dir = os.path.join(variant_dir, "global")
+        drug_dir = os.path.join(variant_dir, "drug")
+        cell_dir = os.path.join(variant_dir, "cell")
+        os.makedirs(global_dir, exist_ok=True)
+        os.makedirs(drug_dir, exist_ok=True)
+        os.makedirs(cell_dir, exist_ok=True)
+
+        _plot_global_error(rows, os.path.join(global_dir, "error.png"), variant)
+        _plot_global_calibration(
+            rows,
+            os.path.join(global_dir, "calibration.png"),
+            variant,
+        )
+        _plot_entity_rmse_vs_error(
+            rows,
+            "drug",
+            os.path.join(drug_dir, "error.png"),
+            variant,
+            config.data_dir,
+        )
+        _plot_entity_calibration(
+            rows,
+            "drug",
+            os.path.join(drug_dir, "calibration.png"),
+            variant,
+        )
+        _plot_entity_rmse_vs_error(
+            rows,
+            "cell_line",
+            os.path.join(cell_dir, "error.png"),
+            variant,
+            config.data_dir,
+        )
+        _plot_entity_calibration(
+            rows,
+            "cell_line",
+            os.path.join(cell_dir, "calibration.png"),
+            variant,
+        )
     return rows
 
 

@@ -42,12 +42,15 @@ For each variant:
 
 # Testing
 For each variant:
-  - [x] Test accuracy
-  - [x] Test calibration
-  - [x] Plot performance & calibration:
-    - [x] Globally
-    - [x] Per-drug
-    - [x] Per-cell-line
+  - [x] Globally:
+    - [x] Test accuracy
+    - [x] Calibration coverage & interval length
+  - [x] Per-drug
+    - [x] Drug RMSE vs individual error scatter plot
+    - [x] Drug RMSE vs coverage / calibration interval length scatter plot
+  - [x] Per-cell-line
+    - [x] Cell-line RMSE vs individual error scatter plot
+    - [x] Cell-line RMSE vs coverage / calibration interval length scatter plot
 
 
 # Write-up
