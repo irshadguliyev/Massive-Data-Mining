@@ -40,7 +40,7 @@
   Models that predict how a cancer cell line responds to a drug are most useful when
   they also say how far their predictions can be trusted, especially for drugs and
   tumors the model has never seen. We trained six neural models on the GDSC2 screen
-  and wrapped each in CV+ conformal prediction at a target coverage of 0.90, then
+  and wrapped each in CV+ conformal prediction at a target coverage of $0.90$, then
   measured coverage on three held-out regimes built by clustering drugs and cell
   lines and withholding whole clusters. Coverage tracked the severity of the shift:
   our best model reached 0.925 on in-distribution pairs, 0.819 on unseen cell lines,
@@ -51,8 +51,8 @@
   set. Within an individual new drug the models still ranked cell lines reasonably
   well (median within-drug correlation 0.57--0.63), so the information the intervals
   lack is about the level of a new drug, not about which tumors respond to it.
-  Morgan fingerprints and ChemBERTa embeddings were indistinguishable in
-  distribution, yet fingerprints generalized substantially better to unseen drugs.
+  Morgan fingerprints and ChemBERTa embeddings performed indistinguishably on in-distribution samples,
+  yet fingerprints generalized substantially better to unseen drugs.
 \end{abstract}
 
 \section{Introduction}
@@ -71,14 +71,14 @@ into intervals with a guaranteed coverage rate, and it has been applied to drug
 response prediction on GDSC \citep{lenhof2024}. The guarantee, however, assumes that
 calibration and test data are exchangeable. New drugs and new tumor types are
 precisely where that assumption breaks, and whether the guarantee survives in
-practice---and how it fails if it does not---has not been measured on this task.
+practice---and how it fails if it does not---has not been measured in this task.
 
 We study that question directly. We built three held-out regimes from the GDSC2
 screen by clustering drugs on their chemical structure and cell lines on their gene
 expression, then withholding whole clusters: pairs with an unseen drug, pairs with an
 unseen cell line, and pairs where both are unseen. We trained six model variants on
 the remaining data, wrapped each in CV+ conformal prediction \citep{barber2021} at a
-target coverage of 0.90, and measured how coverage behaves as the shift grows more
+target coverage of $0.90$, and measured how coverage behaves as the shift grows more
 severe. Our contributions are:
 
 \begin{itemize}
@@ -137,7 +137,7 @@ We obtained each drug's SMILES string from ChEMBL using the ChEMBL identifier in
 We removed two entities whose data could not be trusted. Cell line MZ1-PC is a failed RNA-seq sample: only 0.2\% of its genes are nonzero (median 63.4\%), and its profile correlates at 0.067 with the median profile (median 0.932), a robust $z$-score of $-45.8$. It was the only cell line flagged by a robust $z$ threshold of $-5$ on any of three QC metrics. Bleomycin (50\,$\mu$M) shares its structure with Bleomycin, screened at a different concentration, so both receive identical features, yet their responses differ (Pearson $r = 0.69$, mean difference 0.75 ln units over 644 shared cell lines). We removed the 181 and 715 affected measurements but kept both entities' feature vectors so that all indices remain stable.
 
 \paragraph{Dimensionality reduction.}
-We reduced each feature type with PCA fit on the unique entities in the training folds only (787 cell lines and 201 drugs), then whitened each component to unit variance. We kept 722 components for expression (99.0\% of variance) and 190 for each drug representation (99.96\% for ChemBERTa, 99.15\% for fingerprints). The fitted projections were applied to all entities, including held-out ones.
+We reduced each feature type with PCA fit on the unique entities in the training folds only (787 cell lines and 201 drugs), then whitened each component to unit variance. We kept 722 components for transcriptomic expression (99.0\% of variance) and 190 for each drug representation (99.96\% for ChemBERTa, 99.15\% for fingerprints). The fitted projections were applied to all entities, including held-out ones.
 
 \subsection{Distribution-shift splits}
 \label{sec:splits}
@@ -176,19 +176,19 @@ Pairs whose drug and cell line are both held out form \emph{unseen\_both}; pairs
 We trained six model variants on identical splits. Two \emph{full} models use expression together with one drug representation (ChemBERTa or fingerprints). Three ablations use drug features only (ChemBERTa; fingerprints) or expression only. A sixth, \emph{permuted-expression} model receives ChemBERTa features plus expression profiles shuffled among cell lines, which preserves the input distribution while destroying the link between a cell line and its response.
 
 \paragraph{Architecture.}
-All models are multilayer perceptrons built from linear layers with batch normalization and LeakyReLU activations, plus residual blocks of two such layers. In the full models, separate branches map the cell-line features (722 dimensions) and drug features (190 dimensions) through a 512-unit layer and a residual block to 256-dimensional embeddings, which are summed and passed through a 512-unit head with one residual block to a scalar prediction (2.45M parameters). Single-input models use one branch of 1,024 and 512 units followed by two residual blocks (1.78M parameters for drug-only, 2.32M for expression-only). Dropout of 0.1 precedes each output layer.
+All models are multilayer perceptrons built from linear layers with batch normalization and LeakyReLU activations, plus residual blocks of two such layers. In the full models, separate branches map the cell-line features (722 dimensions) and drug features (190 dimensions) through a 512-unit affine layer and a residual block, which are then projected by another affine layer to a shared 256-dimensional latent representation, which are summed and passed through a 512-unit head with one residual block to a scalar prediction (2.45M parameters). Single-input models use one branch of 1,024 and 512 units followed by two residual blocks (1.78M parameters for drug-only, 2.32M for expression-only). Dropout of 0.1 precedes each output layer. We found no improvement in performance by adding additional layers.
 
 \subsection{Training}
 \label{sec:training}
 
-For each variant we trained five fold models: fold model $k$ was trained on the other four folds with mean squared error, Adam (learning rate 0.01, weight decay $10^{-5}$), and batch size 32. Fold $k$ served as its validation set: we reduced the learning rate by half after four epochs without validation improvement, stopped after ten, and kept the checkpoint with the lowest validation loss. Each variant was trained once, without fixed random seeds. Training all six variants took about 12 hours on a GPU in the Rutgers iLab cluster.
+For each variant we trained five fold models: fold model $k$ was trained on the other four folds with mean squared error, Adam (learning rate 0.01, weight decay $10^{-5}$), and batch size 32. Fold $k$ served as its validation set: we reduced the learning rate by half after four epochs without validation improvement, stopped after ten, and kept a checkpoint for each fold at the lowest validation loss. Each variant was trained once, without fixed random seeds. Training all six variants took about 12 hours on a GPU in the Rutgers iLab cluster.
 
 \subsection{Conformal prediction}
 \label{sec:cp}
 
 Because data are limited, we used CV+ \citep{barber2021}, a $K$-fold conformal method in which every training pair serves for both training and calibration. Let $\hat{\mu}_{-k(i)}$ be the fold model not trained on pair $i$, with out-of-fold residual $R_i = |y_i - \hat{\mu}_{-k(i)}(x_i)|$. For a test pair $x$ and miscoverage level $\alpha$, the interval runs from the $\lfloor \alpha(n+1) \rfloor$-th smallest of $\{\hat{\mu}_{-k(i)}(x) - R_i\}_{i=1}^n$ to the $\lceil (1-\alpha)(n+1) \rceil$-th smallest of $\{\hat{\mu}_{-k(i)}(x) + R_i\}_{i=1}^n$. The point prediction is the average of the five fold models. Under exchangeability of calibration and test data, CV+ guarantees coverage of at least $1-2\alpha$ and typically comes close to $1-\alpha$.
 
-We used $\alpha = 0.1$ (target coverage 0.90), calibrating on all $n = 128{,}478$ training measurements, so the bounds are the 12,847th and 115,632nd order statistics. The permuted-expression model was calibrated on the permuted folds it was trained on. One departure from the method's assumptions: because fold $k$ also selected fold model $k$'s checkpoint and stopping point, $\hat{\mu}_{-k}$ is not fully independent of the residuals it produces. We discuss this in Section~\ref{sec:limitations}.
+We used $\alpha = 0.1$ (target coverage $0.90$), calibrating on all $n = 128{,}478$ training measurements, so the bounds are the 12,847th and 115,632nd order statistics. The permuted-expression model was calibrated on the permuted folds it was trained on. One departure from the method's assumptions: because fold $k$ also selected fold model $k$'s checkpoint and stopping point, $\hat{\mu}_{-k}$ is not fully independent of the residuals it produces. We discuss this in Section~\ref{sec:limitations}.
 
 \section{Experiments}
 \label{sec:experiments}
