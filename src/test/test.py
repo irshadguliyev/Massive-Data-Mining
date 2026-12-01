@@ -1,23 +1,12 @@
-"""Evaluate saved CV+ predictions.
-
-Usage:
-    python -m src.test.test
-
-The calibration stage writes one NPZ file per variant and test subset. This
-module computes accuracy and interval-calibration metrics from those files,
-then writes tabular results and comparison plots.
-"""
-import argparse
-import csv
 import os
-from dataclasses import dataclass
-
+import csv
+import argparse
 import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from dataclasses import dataclass
 
+matplotlib.use("Agg")
 
 SUBSETS = ("test_id", "unseen_drug", "unseen_cell", "unseen_both")
 SUBSET_COLORS = {
