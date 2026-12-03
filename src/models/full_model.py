@@ -13,22 +13,15 @@ class FullModel(nn.Module):
         super().__init__()
         
         self.cell_net = nn.Sequential(
-            LinearBlock(cell_dim, cell_hidden_dim),
-            ResBlock(cell_hidden_dim),
-            nn.Dropout(dropout),
-            nn.Linear(cell_hidden_dim, latent_dim)
+            LinearBlock(cell_dim, latent_dim)
         )
 
         self.drug_net = nn.Sequential(
-            LinearBlock(drug_dim, drug_hidden_dim),
-            ResBlock(drug_hidden_dim),
-            nn.Dropout(dropout),
-            nn.Linear(drug_hidden_dim, latent_dim)
+            LinearBlock(drug_dim, latent_dim)
         )
 
         self.net = nn.Sequential(
             LinearBlock(latent_dim, final_hidden_dim),
-            ResBlock(final_hidden_dim),
             nn.Dropout(dropout),
             nn.Linear(final_hidden_dim, 1)
         )

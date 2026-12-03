@@ -11,10 +11,7 @@ class DrugModel(nn.Module):
         super().__init__()
 
         self.net = nn.Sequential(
-            LinearBlock(drug_dim, hidden_dim1),
-            LinearBlock(hidden_dim1, hidden_dim2),
-            ResBlock(hidden_dim2),
-            ResBlock(hidden_dim2),
+            LinearBlock(drug_dim, hidden_dim2),
             nn.Dropout(dropout),
             nn.Linear(hidden_dim2, 1)
         )
