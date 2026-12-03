@@ -160,7 +160,11 @@ def _plot_global_error(rows, path, variant):
     ]
     figure, axis = plt.subplots(figsize=(6, 6))
     x = np.arange(len(selected))
-    axis.bar(x, [row["rmse"] for row in selected], color="#d62728")
+    axis.bar(
+        x,
+        [row["rmse"] for row in selected],
+        color=[SUBSET_COLORS[row["subset"]] for row in selected],
+    )
     axis.set_xticks(x, [row["subset"] for row in selected], rotation=45, ha="right")
     axis.set_ylabel("RMSE")
     axis.set_xlabel("Test subset")
