@@ -1,0 +1,282 @@
+\documentclass[12pt,dvipsnames]{beamer}
+\usetheme{Madrid}
+\usecolortheme{beaver}
+\usefonttheme{professionalfonts}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+
+\beamertemplatenavigationsymbolsempty
+\setbeamertemplate{footline}{}
+\setbeamertemplate{caption}{\centering\scriptsize\insertcaption\par}
+\setbeamerfont{title}{size=\LARGE}
+\setbeamerfont{frametitle}{size=\small}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\definecolor{DrugRed}{HTML}{B52828}
+\definecolor{CellBlue}{HTML}{2878B5}
+\definecolor{FinalPurple}{HTML}{6F28B5}
+\newcommand{\header}[1]{{\centering\textbf{#1}\par}}
+
+\title{Calibrated Uncertainty Under Distribution Shift for Anti-Cancer Drug Response Prediction}
+\author{Irshad Guliyev \and Connor Lum \and Ryan Lum}
+\institute{16:198:550 -- Massive Data Mining\\Rutgers University}
+\date{December 9, 2026}
+
+\begin{document}
+
+\begin{frame}
+	\titlepage
+\end{frame}
+
+\begin{frame}{Introduction}
+	
+\end{frame}
+
+\begin{frame}{Related Works}
+  
+\end{frame}
+
+\begin{frame}{Dataset}
+	\begin{block}{GDSC2 drug screen}
+	\footnotesize
+	\textbf{Genomics of Drug Sensitivity in Cancer 2} (fitted dose-response release, 27 October 2023).\\
+	Target: natural-log half-maximal inhibitory concentration, \(\ln(\mathrm{IC}_{50})\), the drug concentration at which a cell line's viability is reduced by 50\%.
+	\end{block}
+
+	\vspace{2mm}
+	\centering
+	\resizebox{0.96\textwidth}{!}{%
+	\begin{tabular}{@{}c@{\qquad}c@{\qquad}c@{\qquad}c@{}}
+	\begin{tabular}{c}
+	\Large \textbf{199,007}\\[-1mm]
+	\small measurements
+	\end{tabular}
+	&
+	\begin{tabular}{c}
+	\Large \textbf{192,879}\\[-1mm]
+	\small unique drug--cell-line pairs
+	\end{tabular}
+	&
+	\begin{tabular}{c}
+	\Large \textbf{234}\\[-1mm]
+	\small drugs
+	\end{tabular}
+	&
+	\begin{tabular}{c}
+	\Large \textbf{943}\\[-1mm]
+	\small cell lines
+	\end{tabular}
+	\end{tabular}%
+	}
+	
+	\vspace{4mm}
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}[box/.style={rounded corners,minimum height=14mm,
+	text width=54mm,align=center,font=\small},
+	drugbox/.style={box,draw=DrugRed,fill=DrugRed!10},
+	cellbox/.style={box,draw=CellBlue,fill=CellBlue!10},
+	outputbox/.style={box,draw=black!60,fill=gray!8,text width=50mm},
+	arr/.style={-{Latex},thick}]
+	\node[cellbox] (cell) at (-3.8,1.2)
+	{\textbf{Cell TPM}\\36,417 shared genes\\
+	\(\log_2(1+\mathrm{TPM})\)};
+	\node[drugbox] (drug) at (3.8,1.2)
+	{\textbf{Drug}\\Drug identifier};
+	\node[outputbox] (target) at (0,-1.0)
+	{\textbf{Target}\\\(\ln(\mathrm{IC}_{50})\)};
+	\draw[arr,draw=CellBlue] (cell.south)--(target.west);
+	\draw[arr,draw=DrugRed] (drug.south)--(target.east);
+	\end{tikzpicture}%
+	}
+
+	\vspace{1mm}
+	\scriptsize Raw release: 242,036 measurements; quality control and data availability reduce the analysis set to 199,007 measurements.
+\end{frame}
+
+\begin{frame}{Cell and Drug Features}
+	\header{Cell-Line Features}
+	\vspace{1mm}
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}[
+	box/.style={draw=CellBlue,rounded corners,fill=CellBlue!5,
+		minimum height=10mm,text width=31mm,align=center,font=\scriptsize},
+	arr/.style={-{Latex},thick}]
+	\node[box] (id) at (-4.2,0) {Cell-line ID};
+	\node[box,text width=38mm] (tpm) at (4.2,0)
+		{RNA-seq TPM expression vector\\36,417 shared genes\\$\log_2(\mathrm{TPM}+1)$};
+	\draw[arr] (id)--(tpm);
+	\end{tikzpicture}%
+	}\par
+
+	\vspace{1.5em}
+
+	\header{Drug Features}
+	\vspace{1mm}
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}[
+	box/.style={draw=DrugRed,rounded corners,fill=DrugRed!5,
+		minimum height=10mm,text width=31mm,align=center,font=\scriptsize},
+	arr/.style={-{Latex},thick}]
+	\node[box,text width=23mm] (id) at (-5.0,0) {Drug ID};
+	\node[box,text width=27mm] (smiles) at (-1.5,0) {SMILES string};
+	\node[box,text width=35mm] (chem) at (3.4,0.9)
+		{ChemBERTa embedding\\768 dimensions};
+	\node[box,text width=35mm] (morgan) at (3.4,-0.9)
+		{Morgan fingerprint\\2,048 bits};
+	\coordinate (branch) at (0.55,0);
+	\draw[arr] (id)--(smiles);
+	\draw[arr] (smiles.east)--(branch);
+	\draw[arr] (branch)|-(chem.west);
+	\draw[arr] (branch)|-(morgan.west);
+	\end{tikzpicture}%
+	}\par
+\end{frame}
+
+\begin{frame}{Clustering}
+	
+\end{frame}
+
+\begin{frame}{Train/Test Split \& Cross-Validation}
+	
+\end{frame}
+
+\begin{frame}{Dimensionality Reduction}
+	\begin{block}{PCA}
+	\small
+	Fit centered, whitened PCA once on the unique entities in the training set:
+	787 cell lines and 201 drugs. The fitted mean and components are then applied
+	unchanged to held-out entities.
+	\end{block}
+
+	\vspace{1em}
+	\centering
+	\renewcommand{\arraystretch}{1.18}
+	\begin{tabular}{@{}lrrr@{}}
+	\toprule
+	\textbf{Feature representation} & \textbf{Input dimensions} &
+	\textbf{PCA dimensions} & \textbf{Explained variance} \\
+	\midrule
+	Transcriptomic expression & 36,417 & 722 & 99.0\% \\
+	ChemBERTa embedding & 768 & 190 & 99.96\% \\
+	Morgan fingerprint & 2,048 & 190 & 99.15\% \\
+	\bottomrule
+	\end{tabular}
+
+	\vspace{1em}
+	\scriptsize The retained components explain 99.0\% of expression variance, 99.96\% of ChemBERTa variance, and 99.15\% of fingerprint variance.
+\end{frame}
+
+\begin{frame}{Model Variants: Feature Ablations}
+  \begin{itemize}
+    \item Two full models combine expression with either ChemBERTa embeddings or Morgan fingerprints.
+    \item Three reduced models use ChemBERTa only, Morgan fingerprints only, or expression only.
+    \item A permuted-expression model preserves realistic expression values but breaks their link to the cell line.
+    \item All six variants use the identical splits and CV+ calibration set.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Model Architecture}
+	\centering
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}[
+		box/.style={rounded corners,minimum height=12mm,
+		text width=24mm,align=center,font=\small},
+		drugbox/.style={box,draw=DrugRed,fill=DrugRed!10},
+		cellbox/.style={box,draw=CellBlue,fill=CellBlue!10},
+		finalbox/.style={box,draw=FinalPurple,fill=FinalPurple!12},
+		outputbox/.style={box,draw=black!60,fill=gray!8},
+		arr/.style={-{Latex},thick},
+		drugarr/.style={arr,draw=DrugRed},
+		cellarr/.style={arr,draw=CellBlue},
+		finalarr/.style={arr,draw=FinalPurple}]
+		\node[drugbox] (drug) at (-5.0,1.15) {Drug feature};
+		\node[cellbox] (cell) at (-5.0,-1.15) {Cell feature};
+		\node[drugbox] (drugblock) at (-1.8,1.15) {Drug MLP +\\ residual block};
+		\node[cellbox] (cellblock) at (-1.8,-1.15) {Cell MLP +\\ residual block};
+		\node[circle,draw=FinalPurple,fill=FinalPurple!12,minimum size=10mm,
+		font=\small] (sum) at (0.5,0) {\(+\)};
+		\node[finalbox] (final) at (3.0,0) {Final MLP +\\ residual block};
+		\node[outputbox] (output) at (6.0,0) {Predicted\\\(\ln(\mathrm{IC}_{50})\)};
+		\draw[drugarr] (drug)--(drugblock);
+		\draw[cellarr] (cell)--(cellblock);
+		\draw[drugarr] (drugblock.east)-| (sum.north);
+		\draw[cellarr] (cellblock.east)-| (sum.south);
+		\draw[finalarr] (sum)--(final);
+		\draw[finalarr] (final)--(output);
+	\end{tikzpicture}
+	}
+	\vspace{2mm}
+
+	\small {Full models: each input branch uses 512 units, then projects to a shared 256-dimensional latent space; the summed representation feeds a 512-unit prediction head.
+
+	Drug-only models use 1,024 then 512 units. Cell-only uses the same widths. Each uses residual blocks and dropout 0.1 before output.}
+\end{frame}
+
+\begin{frame}{Training}
+	\begin{block}{Five-fold training}
+	\small
+	For each of the six model variants, fit five fold models. For each model, one fold is
+	held out for validation, while the other four folds provide the training set. We keep the weights at the lowest validation loss for each fold.
+	\end{block}
+
+	\vspace{1mm}
+	\centering
+	\begin{columns}[onlytextwidth,T]
+	\begin{column}{0.30\textwidth}
+		\centering
+		\includegraphics[width=\linewidth,height=0.22\textheight,keepaspectratio]{../output/train/tpm_chemberta.png}\\[-1mm]
+		\tiny TPM + ChemBERTa\\[3mm]
+		\includegraphics[width=\linewidth,height=0.22\textheight,keepaspectratio]{../output/train/tpm_fingerprint.png}\\[-1mm]
+		\tiny TPM + fingerprint
+	\end{column}
+	\begin{column}{0.30\textwidth}
+		\centering
+		\includegraphics[width=\linewidth,height=0.22\textheight,keepaspectratio]{../output/train/chemberta.png}\\[-1mm]
+		\tiny ChemBERTa only\\[3mm]
+		\includegraphics[width=\linewidth,height=0.22\textheight,keepaspectratio]{../output/train/fingerprint.png}\\[-1mm]
+		\tiny Fingerprint only
+	\end{column}
+	\begin{column}{0.30\textwidth}
+		\centering
+		\includegraphics[width=\linewidth,height=0.22\textheight,keepaspectratio]{../output/train/chemberta_rand_perm_tpm.png}\\[-1mm]
+		\tiny Permuted TPM + ChemBERTa\\[3mm]
+		\includegraphics[width=\linewidth,height=0.22\textheight,keepaspectratio]{../output/train/tpm.png}\\[-1mm]
+		\tiny TPM only
+	\end{column}
+	\end{columns}
+\end{frame}
+
+\begin{frame}{Conformal Prediction}
+	% explain CV+ conformal prediction process
+
+\end{frame}
+
+\begin{frame}{}
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.5\textwidth]{../output/test/tpm_chemberta/global/error.png}%
+		\includegraphics[width=0.5\textwidth]{../output/test/tpm_chemberta/global/calibration.png}
+		\caption{Global error (left) and calibration coverages (right) for the full TPM+ChemBERTa model.}
+		\label{fig:tpm_chemberta_global}
+	\end{figure}
+
+\end{frame}
+
+\begin{frame}{}
+	[more results \& analysis etc]
+
+\end{frame}
+
+
+
+
+\begin{frame}{}
+	Thank you!
+	\vspace{1em}
+	\header{Questions?}
+\end{frame}
+
+\end{document}
