@@ -111,13 +111,11 @@ class Drug(Dataset):
 
         print(len(gdsc_ids), len(id_map), len(smiles_list))
 
-        if not os.path.exists(cls.SAVE_LIST):
-            os.makedirs(os.path.dirname(cls.SAVE_LIST), exist_ok=True)
+        os.makedirs(os.path.dirname(cls.SAVE_LIST), exist_ok=True)
         with open(cls.SAVE_LIST, 'w') as f:
             json.dump(smiles_list, f)
 
-        if not os.path.exists(cls.SAVE_MAP):
-            os.makedirs(os.path.dirname(cls.SAVE_MAP), exist_ok=True)
+        os.makedirs(os.path.dirname(cls.SAVE_MAP), exist_ok=True)
         with open(cls.SAVE_MAP, 'w') as f:
             json.dump(id_map, f)
 

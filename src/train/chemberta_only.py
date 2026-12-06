@@ -1,0 +1,22 @@
+import torch
+
+from src.data.split.gdsc_split import GDSCsplit
+from src.data.transform.chemberta_pca import Chemberta_PCA
+from src.train.train import Hyperparameters, train
+
+
+def main():
+    train(
+        Hyperparameters(
+            weights_path='weights/chemberta/fold{}.pt',
+            output_path='output/train/chemberta.png',
+            title='ChemBERTa cross-validation loss',
+        ),
+        None,
+        torch.load(Chemberta_PCA.SAVE_TENSOR),
+        GDSCsplit,
+    )
+
+
+if __name__ == '__main__':
+    main()

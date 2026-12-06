@@ -25,8 +25,7 @@ class Fingerprint(Dataset):
             fingerprints.append(torch_fp)
         
         fingerprints = torch.stack(fingerprints)
-        if not os.path.exists(os.path.dirname(cls.SAVE_TENSOR)):
-            os.makedirs(os.path.dirname(cls.SAVE_TENSOR))
+        os.makedirs(os.path.dirname(cls.SAVE_TENSOR), exist_ok=True)
         torch.save(fingerprints, cls.SAVE_TENSOR)
 
     def __init__(self):

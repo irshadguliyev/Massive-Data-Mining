@@ -4,7 +4,7 @@
 - [x] (cell line, TPM)
 - [x] (drug name, ChemBERTa)
 - [x] (drug name, fingerprint)
-- [ ] (IC50, rand perm TPM, drug name)
+- [x] (IC50, rand perm TPM, drug name)
 
 ## Split
 - [x] K-means sweep & cluster drugs
@@ -13,9 +13,9 @@
 - [x] Create 5 folds
 
 ## Transform
-- [ ] PCA sweep & save components for TPM
-- [ ] PCA sweep & save components for ChemBERTa
-- [ ] PCA sweep & save components for Fingerprints
+- [x] PCA sweep & save components for TPM
+- [x] PCA sweep & save components for ChemBERTa
+- [x] PCA sweep & save components for Fingerprints
 
 
 # Models
@@ -27,49 +27,27 @@
 # Training
 ## Train Sub-models
 Variants:
-- [ ] f(ChemBERTa, TPM)
-- [ ] f(fingerprint, TPM)
-- [ ] f(ChemBERTa)
-- [ ] f(TPM)
-- [ ] f(ChemBERTa, rand perm TPM)
+- [x] f(ChemBERTa, TPM)
+- [x] f(fingerprint, TPM)
+- [x] f(ChemBERTa)
+- [x] f(fingerprint)
+- [x] f(TPM)
+- [x] f(ChemBERTa, rand perm TPM)
 
 ## Calibrate
 For each variant:
-- [ ] Create ensemble models
-- [ ] Calibrate each ensemble with CV+
+- [x] Create ensemble models
+- [x] Calibrate each ensemble with CV+
 
 
 # Testing
 For each variant:
-  - [ ] Test accuracy
-  - [ ] Test calibration
-  - [ ] Plot performance & calibration:
-    - [ ] Globally
-    - [ ] Per-drug
-    - [ ] Per-cell-line
-
-
-# Write-up
-- [ ] Abstract
-- [ ] Introduction
-- [ ] Related Works
-- [ ] Methodology
-  - [ ] Data
-    - [ ] Datasets
-    - [ ] Clustering
-    - [ ] Splits
-  - [ ] Models
-  - [ ] Training & validation loss/calibration
-  - [ ] Results
-    - [ ] Test accuracy
-    - [ ] Test calibration
-    - [ ] Global
-    - [ ] Per-drug
-    - [ ] Per-cell-line
-- [ ] Ablation
-  - [ ] Fingerprint
-  - [ ] Only drugs
-  - [ ] Only cell-lines
-  - [ ] Randomly permuted TPM
-- [ ] Conclusion
-- [ ] References
+  - [x] Globally:
+    - [x] Test accuracy
+    - [x] Calibration coverage & interval length
+  - [x] Per-drug
+    - [x] Drug RMSE vs individual error scatter plot
+    - [x] Drug RMSE vs coverage / calibration interval length scatter plot
+  - [x] Per-cell-line
+    - [x] Cell-line RMSE vs individual error scatter plot
+    - [x] Cell-line RMSE vs coverage / calibration interval length scatter plot

@@ -5,6 +5,12 @@
 **/*.fls
 **/*.pdf
 **/*.out
-**/.*/
+**/*.pre
+**/*.snm
+**/*.nav
+**/*.toc
+**/.*
 /.venv
 __pycache__/
+
+!deliverables/figures/*

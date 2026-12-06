@@ -1,0 +1,403 @@
+\documentclass{article}
+
+% Final paper typeset with the NeurIPS 2026 style.
+% The [preprint] option shows author names and removes submission line numbers.
+\usepackage[preprint]{neurips_2026}
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\usepackage{amsmath}
+\usepackage{graphicx}       % figures
+
+\title{Calibrated Uncertainty Under Distribution Shift for\\Anti-Cancer Drug Response Prediction}
+
+\author{%
+  Irshad Guliyev \\
+  Rutgers University \\
+  \texttt{iag38@scarletmail.rutgers.edu} \\
+  \And
+  Connor Lum \\
+  Rutgers University \\
+  \texttt{ckl55@scarletmail.rutgers.edu} \\
+  \And
+  Ryan Lum \\
+  Rutgers University \\
+  \texttt{rkl49@scarletmail.rutgers.edu} \\
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+  Models that predict how a cancer cell line responds to a drug are most useful when
+  they also say how far their predictions can be trusted, especially for drugs and
+  tumors the model has never seen. We trained six neural models on the GDSC2 screen
+  and wrapped each in CV+ conformal prediction at a target coverage of $0.90$, then
+  measured coverage on three held-out regimes built by clustering drugs and cell
+  lines and withholding whole clusters. Coverage tracked the severity of the shift:
+  our best model reached 0.925 on in-distribution pairs, 0.819 on unseen cell lines,
+  and 0.362 on unseen drugs, where every variant we tested fell below the $1-2\alpha$
+  floor that CV+ guarantees under exchangeability. We traced the unseen-drug failure
+  to a single cause: roughly 87--89\% of the squared error is a per-drug offset,
+  because the models pull each new drug toward the potency typical of the training
+  set. Within an individual new drug the models still ranked cell lines reasonably
+  well (median within-drug correlation 0.57--0.63), so the information the intervals
+  lack is about the level of a new drug, not about which tumors respond to it.
+  Morgan fingerprints and ChemBERTa embeddings performed indistinguishably on
+  in-distribution samples, yet fingerprints generalized substantially better to
+  unseen drugs.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Cancer cell lines are screened against large panels of compounds to learn which
+tumors respond to which drugs, and machine learning models trained on these screens
+are routinely proposed as a way to prioritize untested combinations
+\citep{adam2020}. A prioritization is only actionable if it comes with an honest
+statement of uncertainty, and the cases that matter most---a drug the model has
+never seen, a tumor type absent from the training panel---are exactly the cases
+where a model's own confidence is least trustworthy.
+
+Conformal prediction offers a principled answer. It converts any point predictor
+into intervals with a guaranteed coverage rate, and it has been applied to drug
+response prediction on GDSC \citep{lenhof2024}. The guarantee, however, assumes that
+calibration and test data are exchangeable. New drugs and new tumor types are
+precisely where that assumption breaks, and prior work on drug response prediction
+has not measured whether the guarantee survives there, or how it fails if it does
+not.
+
+We measure both. We built three held-out regimes from the GDSC2 screen by clustering
+drugs on their chemical structure and cell lines on their gene expression, then
+withholding whole clusters: pairs with an unseen drug, pairs with an unseen cell
+line, and pairs where both are unseen. We trained six model variants on the
+remaining data, wrapped each in CV+ conformal prediction \citep{barber2021} at a
+target coverage of $0.90$, and measured how coverage behaves as the shift grows more
+severe. Our contributions are:
+
+\begin{itemize}
+  \item \textbf{A cluster-based hold-out protocol with a batch-effect constraint.}
+    Expression in our data comes from two sequencing sites, which is itself a source
+    of variation a clustering can latch onto. We require the held-out cell lines to
+    match the overall proportion of each site, so the measured shift reflects tumor
+    biology rather than the laboratory (Section~\ref{sec:splits}).
+  \item \textbf{Evidence that CV+ coverage degrades with the severity of the shift,
+    and breaks its own floor.} Coverage falls from 0.925 in distribution to 0.819 on
+    unseen cell lines and to 0.362 on unseen drugs, where all six variants fall below
+    the $1-2\alpha = 0.80$ coverage CV+ guarantees under exchangeability
+    (Section~\ref{sec:main-results}).
+  \item \textbf{A diagnosis of the unseen-drug failure.} Roughly 87--89\% of the
+    squared error on unseen drugs is a per-drug offset: predicted potencies are
+    compressed toward the training-set average. Within individual new drugs the
+    models still rank cell lines well, so what the intervals miss is uncertainty
+    about a new drug's overall level (Section~\ref{sec:level-shift}).
+  \item \textbf{An ablation showing that in-distribution accuracy does not predict
+    generalization across drug representations.} ChemBERTa embeddings and Morgan
+    fingerprints are indistinguishable in distribution (RMSE 0.889 versus 0.888), yet
+    fingerprints are markedly better on unseen drugs (Section~\ref{sec:ablations}).
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Drug response prediction.}
+\citet{adam2020} review machine learning methods for drug response prediction and note that, because patient data are limited, most work relies on cancer cell lines. \citet{sharifi2021} give guidelines for training and evaluating gene expression-based drug sensitivity predictors on cell line data. Representing drugs by their chemical structure additionally allows, in principle, predictions for new drugs. TransCDR \citep{xia2024} encodes drugs with pretrained models, including ChemBERTa, and evaluates generalization by holding out drug scaffolds and $k$-means clusters of cell lines, a design close to ours; its gains were clearest on unseen drugs.
+
+\paragraph{GDSC conformal prediction.}
+\citet{lenhof2024} applied conformal prediction on GDSC, producing prediction sets and intervals with a user-chosen error rate. They trained per-drug models on gene expression with random training, calibration, and test splits, and identify coverage guarantees under distribution shift as future work---the setting we study.
+
+\paragraph{GDSC distribution splits.}
+\citet{codice2025} show that results on GDSC depend heavily on how the data are split and how metrics are aggregated. Because drugs explain far more IC50 variation than cell lines, a model can score well globally while learning little about individual cell lines. They argue splits should match the generalization tested, with per-drug and per-cell-line metrics.
+
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Data}
+\label{sec:data}
+
+\paragraph{Drug response.}
+We used the GDSC2 drug screen \citep{yang2013}, downloaded from the Sanger Cell Model Passports \citep{vandermeer2019} as the fitted dose-response release of 27 October 2023.
+The prediction target is \texttt{LN\_IC50}, the natural log of the half-maximal inhibitory concentration, for each (drug, cell line) pair. The raw screen has 242,036 measurements of 295 drug identifiers on 969 cell lines. We kept measurements whose cell line has RNA-seq data and whose drug has a resolvable chemical structure (199,903 rows), then applied the quality-control exclusions below, leaving 199,007 measurements of 234 drugs on 943 cell lines (192,879 unique pairs). GDSC2 lists some compounds under two drug identifiers; we merged identifiers that share a drug name, so 6,128 pairs have two measurements. We kept both as separate rows and always assigned them to the same split.
+
+\paragraph{Cell-line features.}
+Each cell line is represented by its RNA-seq expression profile from the Cell Model Passports merged summary file \citep{vandermeer2019}, which reports $\log_2(\mathrm{TPM}+1)$ for 41,145 genes across 1,898 cell lines sequenced at two sites (1,203 at the Broad Institute, 695 at the Sanger Institute). The two sites quantified slightly different gene sets, so we kept the 36,417 genes measured in every cell line. We applied no further log transform.
+
+\paragraph{Drug features.}
+We obtained each drug's SMILES string from ChEMBL using the ChEMBL identifier in the GDSC compound annotation, falling back to a PubChem name search that required a matching InChIKey. Checking every structure against the annotated InChIKey revealed four drugs whose annotated ChEMBL identifier pointed to a different molecule (for example, cyclophosphamide was annotated with gemcitabine's identifier); we replaced these with verified structures. We encoded each SMILES string in two ways:
+(i) ChemBERTa \citep{chithrananda2020} (\texttt{seyonec/ChemBERTa-zinc-base-v1}), a RoBERTa-style language model pretrained on SMILES, taking the attention-masked mean of the final hidden states (768 dimensions); and
+(ii) an ECFP-style Morgan fingerprint computed with RDKit (radius 3, chirality included, 2,048 bits).
+
+\paragraph{Quality control.}
+We removed two entities whose data could not be trusted. Cell line MZ1-PC is a failed RNA-seq sample: only 0.2\% of its genes are nonzero (median 63.4\%), and its profile correlates at 0.067 with the median profile (median 0.932), a robust $z$-score of $-45.8$. It was the only cell line flagged by a robust $z$ threshold of $-5$ on any of three QC metrics. Bleomycin (50\,$\mu$M) shares its structure with Bleomycin, screened at a different concentration, so both receive identical features, yet their responses differ (Pearson $r = 0.69$, mean difference 0.75 ln units over 644 shared cell lines). We removed the 181 and 715 affected measurements but kept both entities' feature vectors so that all indices remain stable.
+
+\paragraph{Dimensionality reduction.}
+We reduced each feature type with PCA fit on the unique entities in the training folds only (787 cell lines and 201 drugs), then whitened each component to unit variance. We kept 722 components for transcriptomic expression (99.0\% of variance) and 190 for each drug representation (99.96\% for ChemBERTa, 99.15\% for fingerprints). The fitted projections were applied to all entities, including held-out ones.
+
+\subsection{Distribution-shift splits}
+\label{sec:splits}
+
+\paragraph{Clustering.}
+We clustered drugs and cell lines separately with $k$-means (20 initializations, fixed seed). Drugs were clustered on standardized ChemBERTa embeddings. Cell lines were clustered on their standardized expression profiles (36,369 genes after removing 48 with zero variance) without PCA, so that the split does not depend on the later, training-fit PCA. We swept $k$ from 2 to 20 for drugs and 2 to 30 for cell lines, and chose $k=9$ and $k=18$ respectively. Cluster structure is weak in both cases (silhouette 0.086 and 0.017), so we chose $k$ for its effect on the held-out sets rather than from an elbow: the largest cluster had to be small enough to hold out, no cluster could be trivially small, and for cell lines the clusters had to depend little on the sequencing site, which partly drives expression differences. The adjusted Rand index between cell-line clusters and sequencing site is 0.447 at $k=4$ but 0.097 at $k=18$.
+
+\paragraph{Held-out clusters.}
+We visited clusters in a seeded random order, skipped any containing more than 25\% of its entities, and added a cluster whenever doing so brought the held-out count closer to 15\%. For cell lines we additionally required the held-out set's fraction of Broad-sequenced lines to lie within $\pm 0.10$ of the overall fraction (0.580), trying further seeded orderings until this held. This held out 2 of 9 drug clusters (33 drugs, 14.1\%) and 4 of 18 cell-line clusters (156 cell lines, 16.5\%; Broad fraction 0.654). Every held-out cell-line cluster contains lines from both sites. According to the GDSC cancer-type annotation, three of the four are largely single cancer types (small-cell lung carcinoma, melanoma, and T-lymphoblastic leukemia) and the fourth mixes 21 solid-tumor types. The held-out drugs are dominated by cytotoxic chemotherapies and natural products; all 24 target pathways in the annotation are still represented among training drugs.
+
+\paragraph{Subsets and folds.}
+Pairs whose drug and cell line are both held out form \emph{unseen\_both}; pairs with only a held-out drug form \emph{unseen\_drug}; pairs with only a held-out cell line form \emph{unseen\_cell}. A random 10\% of the remaining in-distribution pairs forms \emph{test\_id}. The rest were split uniformly at random, at the pair level, into five cross-validation folds whose sizes differ by at most one pair. Table~\ref{tab:splits} summarizes the result. The held-out drugs are markedly more potent than training drugs (mean ln IC50 1.06 versus 3.01), whereas held-out cell lines respond at a typical level (2.97). For the permuted-expression ablation, we additionally shuffled cell-line indices within each fold with a fixed seed, leaving drugs and responses in place; test subsets were never permuted.
+
+\begin{table}[t]
+  \caption{Training folds and test subsets. ``Rows'' counts measurements; ``Pairs'' counts unique (drug, cell line) pairs.}
+  \label{tab:splits}
+  \centering
+  \small
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Subset & Rows & Pairs & Drugs & Cell lines & ln IC50 mean (SD) \\
+    \midrule
+    Train (5 folds)     & 128,478 & 125,880 & 201 & 787 & 3.01 (2.54) \\
+    \emph{test\_id}     &  14,302 &  13,987 & 201 & 786 & 3.03 (2.52) \\
+    \emph{unseen\_drug} &  23,990 &  21,659 &  33 & 787 & 1.06 (3.92) \\
+    \emph{unseen\_cell} &  27,749 &  27,258 & 201 & 156 & 2.97 (2.45) \\
+    \emph{unseen\_both} &   4,488 &   4,095 &  33 & 156 & 0.95 (3.77) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Model architecture}
+\label{sec:architecture}
+
+\paragraph{Variants.}
+We trained six model variants on identical splits. Two \emph{full} models use expression together with one drug representation (ChemBERTa or fingerprints). Three ablations use drug features only (ChemBERTa; fingerprints) or expression only. A sixth, \emph{permuted-expression} model receives ChemBERTa features plus expression profiles shuffled among cell lines, which preserves the input distribution while destroying the link between a cell line and its response.
+
+\paragraph{Architecture.}
+All models are multilayer perceptrons built from linear layers with batch normalization and LeakyReLU activations, plus residual blocks of two such layers. In the full models, separate branches map the cell-line features (722 dimensions) and drug features (190 dimensions) through a 512-unit affine layer and a residual block, and a further affine layer projects each branch to a shared 256-dimensional latent space. The two latent representations are summed and passed through a 512-unit head with one residual block to a scalar prediction (2.45M parameters). Single-input models use one branch of 1,024 and 512 units followed by two residual blocks (1.78M parameters for drug-only, 2.32M for expression-only). Dropout of 0.1 precedes each output layer. We found no improvement in performance by adding additional layers.
+
+\subsection{Training}
+\label{sec:training}
+
+For each variant we trained five fold models: fold model $k$ was trained on the other four folds with mean squared error, Adam (learning rate 0.01, weight decay $10^{-5}$), and batch size 32. Fold $k$ served as its validation set: we reduced the learning rate by half after four epochs without validation improvement, stopped after ten, and kept a checkpoint for each fold at the lowest validation loss. Each variant was trained once, without fixed random seeds. Training all six variants took about 12 hours on a GPU in the Rutgers iLab cluster.
+
+\subsection{Conformal prediction}
+\label{sec:cp}
+
+Because data are limited, we used CV+ \citep{barber2021}, a $K$-fold conformal method in which every training pair serves for both training and calibration. Let $\hat{\mu}_{-k(i)}$ be the fold model not trained on pair $i$, with out-of-fold residual $R_i = |y_i - \hat{\mu}_{-k(i)}(x_i)|$. For a test pair $x$ and miscoverage level $\alpha$, the interval runs from the $\lfloor \alpha(n+1) \rfloor$-th smallest of $\{\hat{\mu}_{-k(i)}(x) - R_i\}_{i=1}^n$ to the $\lceil (1-\alpha)(n+1) \rceil$-th smallest of $\{\hat{\mu}_{-k(i)}(x) + R_i\}_{i=1}^n$. The point prediction is the average of the five fold models. Under exchangeability of calibration and test data, CV+ guarantees coverage of at least $1-2\alpha$ and typically comes close to $1-\alpha$.
+
+We used $\alpha = 0.1$ (target coverage $0.90$), calibrating on all $n = 128{,}478$ training measurements, so the bounds are the 12,847th and 115,632nd order statistics. The permuted-expression model was calibrated on the permuted folds it was trained on. One departure from the method's assumptions: because fold $k$ also selected fold model $k$'s checkpoint and stopping point, $\hat{\mu}_{-k}$ is not fully independent of the residuals it produces. We discuss this in Section~\ref{sec:limitations}.
+
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Evaluation setup}
+\label{sec:eval}
+
+We report each test subset separately. For accuracy we report RMSE, MAE, $R^2$, and Pearson correlation; for calibration, empirical coverage against the 0.90 target and mean interval width. Following \citet{codice2025}, we also compute these metrics within individual drugs and cell lines, since global metrics on GDSC are dominated by differences between drugs.
+
+\subsection{Calibration under shift}
+\label{sec:main-results}
+
+Table~\ref{tab:main} and Figure~\ref{fig:coverage} report coverage and accuracy for every variant on each test subset.
+In distribution, all six variants reach the 0.90 target (0.905--0.927), and the full models are the most accurate (RMSE 0.89, $R^2 = 0.875$). Their intervals are also the narrowest (width 3.0, against 4.8 for drug-only models and 7.2 for the expression-only model), because CV+ widths scale with the out-of-fold error.
+
+Coverage then falls with the severity of the shift. On unseen cell lines, the full models drop to 0.819 (ChemBERTa) and 0.826 (fingerprints) as their RMSE rises from 0.89 to 1.25. Models that ignore cell features (drug-only and permuted expression) keep their in-distribution coverage of about 0.91, since their error does not change when only the cell lines are new. On unseen drugs, every variant fails: coverage ranges from 0.36 to 0.61, RMSE from 3.9 to 4.6, and $R^2$ is at most 0.02. Every variant falls below the $1-2\alpha = 0.80$ coverage that CV+ guarantees under exchangeability. The \emph{unseen\_both} subset behaves almost identically to \emph{unseen\_drug}, so the drug shift dominates when both occur. The expression-only model has the highest unseen-drug coverage (0.609) only because its intervals are the widest.
+
+The intervals barely respond to the shift. With an absolute-residual score, CV+ produces intervals of nearly constant width, so the full ChemBERTa model's mean width grows only from 3.02 in distribution to 3.90 on unseen drugs while its RMSE grows almost fivefold. The misses are also asymmetric: on unseen drugs, the true response falls below the lower bound for 42.8\% of pairs and above the upper bound for 21.1\%, so the model mostly overestimates resistance to new drugs, driven by the most potent held-out drugs.
+
+\begin{table}[t]
+  \caption{Coverage (target 0.90) and RMSE (ln IC50) on each test subset, ordered by severity of shift. $\alpha = 0.1$.}
+  \label{tab:main}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{l rr rr rr rr}
+    \toprule
+    & \multicolumn{2}{c}{In-distribution} & \multicolumn{2}{c}{Unseen cell} & \multicolumn{2}{c}{Unseen drug} & \multicolumn{2}{c}{Unseen both} \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9}
+    Model & Coverage & RMSE & Coverage & RMSE & Coverage & RMSE & Coverage & RMSE \\
+    \midrule
+    Full (ChemBERTa)        & 0.925 & 0.89 & 0.819 & 1.25 & 0.362 & 4.33 & 0.365 & 4.25 \\
+    Full (fingerprint)      & 0.927 & 0.89 & 0.826 & 1.25 & 0.385 & 3.89 & 0.387 & 3.85 \\
+    Drug-only (ChemBERTa)   & 0.907 & 1.46 & 0.908 & 1.45 & 0.375 & 4.63 & 0.381 & 4.50 \\
+    Drug-only (fingerprint) & 0.907 & 1.46 & 0.909 & 1.45 & 0.553 & 3.92 & 0.570 & 3.84 \\
+    Expression-only         & 0.905 & 2.37 & 0.898 & 2.41 & 0.609 & 4.25 & 0.606 & 4.24 \\
+    Permuted expression     & 0.908 & 1.46 & 0.911 & 1.46 & 0.410 & 4.55 & 0.420 & 4.41 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/coverage.pdf}
+  \caption{(a) Empirical coverage and (b) mean interval width by test subset. Dashed line: 0.90 target. Dotted line: the $1-2\alpha$ CV+ guarantee. Every variant falls below the guarantee on unseen drugs, while interval widths barely change.}
+  \label{fig:coverage}
+\end{figure}
+
+\subsection{Why coverage fails on unseen drugs}
+\label{sec:level-shift}
+
+The held-out drugs are much more potent than the training drugs (mean ln IC50 1.06 against 3.01; Table~\ref{tab:splits}). To separate a model that misjudges a new drug's overall potency from one that cannot rank cell lines for it, we subtracted each held-out drug's mean error from its predictions. For the full ChemBERTa model, this lowers the RMSE on unseen drugs from 4.33 to 1.45, so per-drug offsets account for 89\% of the squared error (87\% for the full fingerprint model; Figure~\ref{fig:level-shift}b). The remaining within-drug error is larger than the out-of-fold error the intervals were calibrated on (0.93), but a third of the raw error. Within each new drug, the full models still order cell lines reasonably well: the median within-drug Pearson correlation is 0.57 for ChemBERTa and 0.63 for fingerprints, against 0.80 in distribution.
+
+The offsets follow a clear pattern (Figure~\ref{fig:level-shift}a). The full models' mean predictions for the 33 new drugs fall in a narrow band of about 0 to 5 ln units, while the drugs' true means range from $-5.2$ (romidepsin) to $10.3$ (ascorbate). The models pull each new drug toward the typical potency of training drugs, so very potent drugs are predicted too resistant and weak ones too sensitive. This explains the asymmetric misses in Section~\ref{sec:main-results}, because the held-out set is dominated by potent drugs. In the held-out cluster of cytotoxic natural products (mean ln IC50 $-0.22$), the full ChemBERTa model's predictions are too high by 2.4 on average and coverage is 0.29. The other held-out cluster has a typical mean response (2.86) and little net bias ($+0.31$), yet its coverage is only 0.47, because errors in opposite directions cancel in the average but not drug by drug. CV+ cannot account for this: its residuals come from training drugs, whose potency the models have already learned, so the intervals reflect within-drug error but not uncertainty about a new drug's level.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/level_shift.pdf}
+  \caption{Unseen-drug error is mostly a per-drug offset. (a) Mean predicted versus mean true ln IC50 for each of the 33 held-out drugs, for the two full models, by held-out drug cluster; the dashed line is $y = x$. Predictions are compressed toward the typical training-drug level. (b) RMSE on unseen drugs before and after removing each drug's mean error.}
+  \label{fig:level-shift}
+\end{figure}
+
+\subsection{Per-drug and per-cell-line coverage}
+\label{sec:per-entity}
+
+Coverage over a whole test subset can hide failures on individual drugs and cell lines (Figure~\ref{fig:per-entity}, Table~\ref{tab:per-entity}). In distribution, the full ChemBERTa model's median per-drug coverage is 0.941, yet 57 of 201 drugs fall below the 0.90 target. The expression-only model shows the problem most clearly: it reaches 0.905 overall but covers fewer than half of the measurements for 16 of 201 drugs, because it cannot tell drugs apart.
+
+On unseen cell lines, the full ChemBERTa model's median per-cell-line coverage is 0.839, and 127 of 156 lines fall below target. Coverage varies by cancer type, from 0.796 for the melanoma cluster to 0.886 for the T-lymphoblastic leukemia cluster. It also varies by sequencing site: held-out lines sequenced at the Sanger Institute are covered at 0.791, against 0.834 for Broad lines, despite the site-balance constraint on the hold-out set. On unseen drugs, the median per-drug coverage is 0.235, and 21 of 33 drugs fall below 0.50.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/per_entity.pdf}
+  \caption{Per-entity coverage for the full ChemBERTa model: (a) per drug and (b) per cell line, by test subset. Entities with fewer than 10 measurements are omitted. Dashed line: 0.90 target.}
+  \label{fig:per-entity}
+\end{figure}
+
+\begin{table}[t]
+  \caption{Per-entity coverage for the full models: median [interquartile range], and the number of entities below 0.90 and below 0.50. Entities with fewer than 10 test measurements are omitted.}
+  \label{tab:per-entity}
+  \centering
+  \small
+  \setlength{\tabcolsep}{3pt}
+  % Values generated by src/paper/make_figures.py (paper/tables/per_entity.tex).
+  % To load that file instead, replace the rows below with:
+  %   \makeatletter \@@input tables/per_entity.tex \makeatother
+  \begin{tabular}{l rrr rrr}
+    \toprule
+    & \multicolumn{3}{c}{Drugs} & \multicolumn{3}{c}{Cell lines} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+    Subset & $n$ & Median [IQR] & $<$0.90 / $<$0.50 & $n$ & Median [IQR] & $<$0.90 / $<$0.50 \\
+    \midrule
+    \multicolumn{7}{l}{\textit{Full (ChemBERTa)}} \\
+    \quad In-distribution & 201 & 0.941 [0.895, 0.974] & 57 / 0 & 769 & 0.938 [0.889, 1.000] & 226 / 0 \\
+    \quad Unseen cell & 201 & 0.825 [0.740, 0.916] & 134 / 1 & 156 & 0.839 [0.793, 0.880] & 127 / 4 \\
+    \quad Unseen drug & 33 & 0.235 [0.025, 0.722] & 30 / 21 & 785 & 0.364 [0.314, 0.400] & 785 / 771 \\
+    \quad Unseen both & 33 & 0.346 [0.039, 0.689] & 30 / 21 & 156 & 0.371 [0.321, 0.400] & 156 / 151 \\
+    \midrule
+    \multicolumn{7}{l}{\textit{Full (fingerprint)}} \\
+    \quad In-distribution & 201 & 0.945 [0.897, 0.973] & 54 / 0 & 769 & 0.938 [0.895, 1.000] & 206 / 0 \\
+    \quad Unseen cell & 201 & 0.831 [0.745, 0.923] & 134 / 0 & 156 & 0.844 [0.801, 0.890] & 130 / 4 \\
+    \quad Unseen drug & 33 & 0.395 [0.081, 0.695] & 30 / 19 & 785 & 0.389 [0.333, 0.429] & 785 / 723 \\
+    \quad Unseen both & 33 & 0.490 [0.107, 0.670] & 31 / 17 & 156 & 0.389 [0.340, 0.444] & 156 / 134 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Ablations}
+\label{sec:ablations}
+
+\paragraph{Cell features.}
+Expression features carry real cell-specific signal. In distribution, adding them lowers the RMSE from 1.46 (drug-only) to 0.89 and raises $R^2$ from 0.666 to 0.875. Drug identity alone thus explains about two-thirds of the variance, consistent with \citet{codice2025}. The permuted-expression model, which receives realistic expression profiles assigned to the wrong cell lines, matches the drug-only model on every subset (RMSE 1.46 in distribution, 1.46 on unseen cell lines). Its within-drug correlation is $-0.03$, against 0.80 for the full model, so the full model's gain comes from cell-specific information rather than extra capacity.
+
+\paragraph{Drug representation.}
+ChemBERTa embeddings and fingerprints perform identically in distribution (full-model RMSE 0.889 and 0.888), but fingerprints generalize better to unseen drugs: RMSE 3.89 against 4.33, and Pearson correlation 0.445 against 0.066. Without cell features the gap widens: the ChemBERTa-only model's predictions on unseen drugs are negatively correlated with the truth ($r = -0.34$), while the fingerprint-only model's are positively correlated ($r = 0.44$) and reach the highest unseen-drug coverage of any drug-based model (0.553). One possible explanation, which we did not test, is that mean-pooled ChemBERTa embeddings partly encode SMILES length: the held-out drugs have much longer SMILES strings than training drugs (104 against 54 characters on average), which would place them outside the embedding region the model learned from.
+
+\subsection{Limitations}
+\label{sec:limitations}
+
+\paragraph{CV+ assumptions.} Each fold model's checkpoint and stopping epoch were selected on the same fold that supplies its CV+ residuals, so the residuals may be slightly optimistic. In-distribution coverage nonetheless exceeds the target for every variant (0.905--0.927). A separate inner validation split would remove this dependence.
+
+\paragraph{Single run.} Each variant was trained once at the final configuration, without fixed seeds, so we cannot report variability across runs, and differences of a few hundredths in coverage or RMSE should not be read as meaningful. Hyperparameters were set by hand rather than searched, but one value (dropout) was changed after a preliminary round of results on the held-out subsets was already available, so those subsets are not a fully untouched estimate of generalization.
+
+\paragraph{Scope of the shifts.} The drug hold-out consists of two clusters dominated by cytotoxic chemotherapies and natural products, so our unseen-drug results describe this particular chemical shift rather than new drugs in general. Cluster structure was weak for both drugs and cell lines (silhouette 0.086 and 0.017), and a different seed or $k$ would hold out different entities.
+
+\paragraph{Data.} Expression was measured at two sites without batch correction, and site still affects coverage on unseen cell lines. The 6,128 pairs with two measurements, which can disagree, were treated as independent rows.
+
+\paragraph{Interval method.} Absolute-residual CV+ gives nearly constant interval widths and cannot widen for unfamiliar inputs. Normalized or locally adaptive scores, or calibrating per drug, may handle the level shift we observe better.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We measured what happens to conformal prediction intervals on anti-cancer drug
+response when the test data stop being exchangeable with the calibration data.
+Coverage degraded in proportion to the severity of the shift, and on unseen drugs
+every one of our six model variants fell below the $1-2\alpha$ floor that CV+
+guarantees under exchangeability---in the worst case covering barely a third of the
+measurements it promised to cover nine times in ten. A practitioner who read these
+intervals as a confidence statement about a new compound would be badly misled.
+
+The failure, however, has a specific and legible shape. Nearly nine-tenths of the
+squared error on unseen drugs is a single number per drug: the models compress every
+new compound toward the potency typical of the training panel. Within a given new
+drug they still rank cell lines about as well as one would hope, which means the
+predictions remain useful for the question of \emph{which} tumors respond, even where
+they are useless for the question of \emph{how much}. The intervals do not express
+this distinction, because an absolute-residual score calibrated on familiar drugs has
+no way to represent uncertainty about an unfamiliar drug's level.
+
+That suggests the remedy is not simply wider intervals. A score that adapts to how
+far an input sits from the training distribution, or a calibration set constructed to
+contain drug-level shifts rather than only within-drug noise, would target the error
+that actually occurs. Our ablation offers a second, cheaper lever: Morgan
+fingerprints and ChemBERTa embeddings were indistinguishable in distribution, yet
+fingerprints generalized substantially better to new chemistry. In-distribution
+accuracy was no guide to that difference, which is a reason to evaluate drug
+representations under the shift one expects to face.
+
+\begin{thebibliography}{7}
+\footnotesize
+\setlength{\itemsep}{0pt}
+\setlength{\parskip}{0pt}
+
+\bibitem[Adam et al.(2020)]{adam2020}
+Adam, G., Rampa\v{s}ek, L., Safikhani, Z., Smirnov, P., Haibe-Kains, B., and Goldenberg, A. (2020).
+Machine learning approaches to drug response prediction: challenges and recent progress.
+\emph{npj Precision Oncology}, 4:19.
+
+\bibitem[Barber et al.(2021)]{barber2021}
+Barber, R.~F., Cand\`es, E.~J., Ramdas, A., and Tibshirani, R.~J. (2021).
+Predictive inference with the jackknife+.
+\emph{Annals of Statistics}, 49(1):486--507.
+
+\bibitem[Chithrananda et al.(2020)]{chithrananda2020}
+Chithrananda, S., Grand, G., and Ramsundar, B. (2020).
+ChemBERTa: Large-scale self-supervised pretraining for molecular property prediction.
+arXiv:2010.09885.
+
+\bibitem[Codic\`e et al.(2025)]{codice2025}
+Codic\`e, F., Pancotti, C., Rollo, C., Moreau, Y., Fariselli, P., and Raimondi, D. (2025).
+The specification game: rethinking the evaluation of drug response prediction for precision oncology.
+\emph{Journal of Cheminformatics}, 17:33.
+
+\bibitem[Lenhof et al.(2024)]{lenhof2024}
+Lenhof, K., Eckhart, L., Rolli, L.-M., Volkamer, A., and Lenhof, H.-P. (2024).
+Reliable anti-cancer drug sensitivity prediction and prioritization.
+\emph{Scientific Reports}, 14:12303.
+
+\bibitem[Sharifi-Noghabi et al.(2021)]{sharifi2021}
+Sharifi-Noghabi, H., Jahangiri-Tazehkand, S., Smirnov, P., et al. (2021).
+Drug sensitivity prediction from cell line-based pharmacogenomics data: guidelines for developing machine learning models.
+\emph{Briefings in Bioinformatics}, 22(6):bbab294.
+
+\bibitem[van der Meer et al.(2019)]{vandermeer2019}
+van der Meer, D., Barthorpe, S., Yang, W., Lightfoot, H., Hall, C., Gilbert, J., Francies, H.~E., and Garnett, M.~J. (2019).
+Cell Model Passports---a hub for clinical, genetic and functional datasets of preclinical cancer models.
+\emph{Nucleic Acids Research}, 47(D1):D923--D929.
+
+\bibitem[Xia et al.(2024)]{xia2024}
+Xia, X., Zhu, C., Zhong, F., and Liu, L. (2024).
+TransCDR: a deep learning model for enhancing the generalizability of drug activity prediction through transfer learning and multimodal data fusion.
+\emph{BMC Biology}, 22:227.
+
+\bibitem[Yang et al.(2013)]{yang2013}
+Yang, W., Soares, J., Greninger, P., Edelman, E.~J., Lightfoot, H., Forbes, S., Bindal, N., Beare, D., Smith, J.~A., Thompson, I.~R., Ramaswamy, S., Futreal, P.~A., Haber, D.~A., Stratton, M.~R., Benes, C., McDermott, U., and Garnett, M.~J. (2013).
+Genomics of Drug Sensitivity in Cancer (GDSC): a resource for therapeutic biomarker discovery in cancer cells.
+\emph{Nucleic Acids Research}, 41(D1):D955--D961.
+
+\end{thebibliography}
+
+\end{document}

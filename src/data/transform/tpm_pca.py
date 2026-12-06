@@ -1,34 +1,25 @@
-import sys
-import os
 import torch
-import csv
 
 from ..preprocess.tpm import TPM
 from ..split.gdsc_split import GDSCsplit
-from .pca import sweep_pca, pca
+from .pca import save_pca_sweep
 
-SAVE_PATH = 'data/transform/tpm_pca.pt'
-SWEEP_PATH = 'output/transform/tpm_pca_sweep.csv'
+class TPM_PCA(TPM):
+    SWEEP_PATH = 'output/transform/tpm_pca_sweep.csv'
+    PCA_PATH = 'data/transform/tpm_pca.pt'
+    SAVE_TENSOR = 'data/transform/tpm_transformed.pt'
 
-tpm = TPM()
-gdsc = GDSCsplit('train')
-
-indices = torch.as_tensor(gdsc.cell_lines, dtype=torch.long)
-X = tpm[indices]
+    @classmethod
+    def load(cls):
+        tpm = TPM()
+        gdsc = GDSCsplit('train')
+    
+        indices = torch.as_tensor(gdsc.cell_lines, dtype=torch.long)
+        indices = torch.unique(indices)
+        X = tpm[indices]
+        
+        save_pca_sweep(X, cls.SWEEP_PATH, cls.PCA_PATH, cls.SAVE_TENSOR, tpm)
 
 if __name__ == '__main__':
-    if len(sys.argv) < 2:
-        if not os.path.exists(SWEEP_PATH):
-            os.makedirs(os.path.dirname(SWEEP_PATH), exist_ok=True)
-        sweep = sweep_pca(X, list(range(1, 101)))
-        with open(SWEEP_PATH, 'w') as f:
-            writer = csv.writer(f)
-            writer.writerow(['k', 'explained_variance_ratio'])
-            for k, explained_variance_ratio in sweep.items():
-                writer.writerow([k, explained_variance_ratio])
-    else:
-        k = int(sys.argv[1])
-        mean, components, explained_variance_ratio = pca(X, k)
-        if not os.path.exists(SAVE_PATH):
-            os.makedirs(os.path.dirname(SAVE_PATH), exist_ok=True)
-        torch.save((mean, components), SAVE_PATH)
+    TPM_PCA.load()
+
