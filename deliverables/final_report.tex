@@ -43,17 +43,17 @@
   and wrapped each in CV+ conformal prediction at a target coverage of $0.90$, then
   measured coverage on three held-out regimes built by clustering drugs and cell
   lines and withholding whole clusters. Coverage tracked the severity of the shift:
-  our best model reached 0.925 on in-distribution pairs, 0.819 on unseen cell lines,
-  and 0.362 on unseen drugs, where every variant we tested fell below the $1-2\alpha$
-  floor that CV+ guarantees under exchangeability. We traced the unseen-drug failure
-  to a single cause: roughly 87--89\% of the squared error is a per-drug offset,
-  because the models pull each new drug toward the potency typical of the training
-  set. Within an individual new drug the models still ranked cell lines reasonably
-  well (median within-drug correlation 0.57--0.63), so the information the intervals
-  lack is about the level of a new drug, not about which tumors respond to it.
-  Morgan fingerprints and ChemBERTa embeddings performed indistinguishably on
-  in-distribution samples, yet fingerprints generalized substantially better to
-  unseen drugs.
+  our full ChemBERTa model reached 0.925 on in-distribution pairs, 0.822 on unseen
+  cell lines, and 0.295 on unseen drugs, where every variant we tested fell below the
+  $1-2\alpha$ floor that CV+ guarantees under exchangeability. We traced the
+  unseen-drug failure to a single cause: roughly 88\% of the squared error is a
+  per-drug offset, because the models pull each new drug toward the potency typical
+  of the training set. Within an individual new drug the models still ranked cell
+  lines reasonably well (median within-drug correlation 0.57--0.66), so the
+  information the intervals lack is about the level of a new drug, not about which
+  tumors respond to it. Morgan fingerprints and ChemBERTa embeddings performed
+  indistinguishably on in-distribution samples, yet on unseen drugs, predictions from
+  fingerprints correlated far better with the measured responses.
 \end{abstract}
 
 \section{Introduction}
@@ -90,19 +90,20 @@ severe. Our contributions are:
     match the overall proportion of each site, so the measured shift reflects tumor
     biology rather than the laboratory (Section~\ref{sec:splits}).
   \item \textbf{Evidence that CV+ coverage degrades with the severity of the shift,
-    and breaks its own floor.} Coverage falls from 0.925 in distribution to 0.819 on
-    unseen cell lines and to 0.362 on unseen drugs, where all six variants fall below
+    and breaks its own floor.} Coverage falls from 0.925 in distribution to 0.822 on
+    unseen cell lines and to 0.295 on unseen drugs, where all six variants fall below
     the $1-2\alpha = 0.80$ coverage CV+ guarantees under exchangeability
     (Section~\ref{sec:main-results}).
-  \item \textbf{A diagnosis of the unseen-drug failure.} Roughly 87--89\% of the
+  \item \textbf{A diagnosis of the unseen-drug failure.} Roughly 88\% of the
     squared error on unseen drugs is a per-drug offset: predicted potencies are
     compressed toward the training-set average. Within individual new drugs the
     models still rank cell lines well, so what the intervals miss is uncertainty
     about a new drug's overall level (Section~\ref{sec:level-shift}).
   \item \textbf{An ablation showing that in-distribution accuracy does not predict
     generalization across drug representations.} ChemBERTa embeddings and Morgan
-    fingerprints are indistinguishable in distribution (RMSE 0.889 versus 0.888), yet
-    fingerprints are markedly better on unseen drugs (Section~\ref{sec:ablations}).
+    fingerprints are indistinguishable in distribution (RMSE 0.908 versus 0.906), yet
+    on unseen drugs, predictions from fingerprints track the measured responses far
+    better (Section~\ref{sec:ablations}).
 \end{itemize}
 
 \section{Related Work}
@@ -178,7 +179,7 @@ Pairs whose drug and cell line are both held out form \emph{unseen\_both}; pairs
 We trained six model variants on identical splits. Two \emph{full} models use expression together with one drug representation (ChemBERTa or fingerprints). Three ablations use drug features only (ChemBERTa; fingerprints) or expression only. A sixth, \emph{permuted-expression} model receives ChemBERTa features plus expression profiles shuffled among cell lines, which preserves the input distribution while destroying the link between a cell line and its response.
 
 \paragraph{Architecture.}
-All models are multilayer perceptrons built from linear layers with batch normalization and LeakyReLU activations, plus residual blocks of two such layers. In the full models, separate branches map the cell-line features (722 dimensions) and drug features (190 dimensions) through a 512-unit affine layer and a residual block, and a further affine layer projects each branch to a shared 256-dimensional latent space. The two latent representations are summed and passed through a 512-unit head with one residual block to a scalar prediction (2.45M parameters). Single-input models use one branch of 1,024 and 512 units followed by two residual blocks (1.78M parameters for drug-only, 2.32M for expression-only). Dropout of 0.1 precedes each output layer. We found no improvement in performance by adding additional layers.
+All models are small multilayer perceptrons built from linear layers with batch normalization and LeakyReLU activations. In the full models, separate branches map the cell-line features (722 dimensions) and drug features (190 dimensions) through one such layer each to a shared 256-dimensional latent space. The two latent representations are summed and passed through a 512-unit hidden layer to a scalar prediction (0.37M parameters). Single-input models use one 512-unit hidden layer (0.10M parameters for drug-only, 0.37M for expression-only). Dropout of 0.1 precedes each output layer. A deeper version with residual blocks and 6 to 18 times as many parameters (2.45M for the full models) reached in-distribution RMSE within 0.02 of these models, so we report the smaller ones.
 
 \subsection{Training}
 \label{sec:training}
@@ -204,11 +205,11 @@ We report each test subset separately. For accuracy we report RMSE, MAE, $R^2$, 
 \label{sec:main-results}
 
 Table~\ref{tab:main} and Figure~\ref{fig:coverage} report coverage and accuracy for every variant on each test subset.
-In distribution, all six variants reach the 0.90 target (0.905--0.927), and the full models are the most accurate (RMSE 0.89, $R^2 = 0.875$). Their intervals are also the narrowest (width 3.0, against 4.8 for drug-only models and 7.2 for the expression-only model), because CV+ widths scale with the out-of-fold error.
+In distribution, all six variants reach the 0.90 target (0.905--0.927), and the full models are the most accurate (RMSE 0.91, $R^2 = 0.870$). Their intervals are also the narrowest (width 3.1, against 4.8 for drug-only models and 7.2 for the expression-only model), because CV+ widths scale with the out-of-fold error.
 
-Coverage then falls with the severity of the shift. On unseen cell lines, the full models drop to 0.819 (ChemBERTa) and 0.826 (fingerprints) as their RMSE rises from 0.89 to 1.25. Models that ignore cell features (drug-only and permuted expression) keep their in-distribution coverage of about 0.91, since their error does not change when only the cell lines are new. On unseen drugs, every variant fails: coverage ranges from 0.36 to 0.61, RMSE from 3.9 to 4.6, and $R^2$ is at most 0.02. Every variant falls below the $1-2\alpha = 0.80$ coverage that CV+ guarantees under exchangeability. The \emph{unseen\_both} subset behaves almost identically to \emph{unseen\_drug}, so the drug shift dominates when both occur. The expression-only model has the highest unseen-drug coverage (0.609) only because its intervals are the widest.
+Coverage then falls with the severity of the shift. On unseen cell lines, both full models drop to 0.822 as their RMSE rises from 0.91 to 1.26. Models that ignore cell features (drug-only and permuted expression) keep their in-distribution coverage of about 0.91, since their error does not change when only the cell lines are new. On unseen drugs, every variant fails: coverage ranges from 0.29 to 0.61, RMSE from 4.0 to 4.3, and $R^2$ is negative for every variant. Every variant falls below the $1-2\alpha = 0.80$ coverage that CV+ guarantees under exchangeability. The \emph{unseen\_both} subset behaves almost identically to \emph{unseen\_drug}, so the drug shift dominates when both occur. The expression-only model has the highest unseen-drug coverage (0.609) only because its intervals are the widest.
 
-The intervals barely respond to the shift. With an absolute-residual score, CV+ produces intervals of nearly constant width, so the full ChemBERTa model's mean width grows only from 3.02 in distribution to 3.90 on unseen drugs while its RMSE grows almost fivefold. The misses are also asymmetric: on unseen drugs, the true response falls below the lower bound for 42.8\% of pairs and above the upper bound for 21.1\%, so the model mostly overestimates resistance to new drugs, driven by the most potent held-out drugs.
+The intervals barely respond to the shift. With an absolute-residual score, CV+ produces intervals of nearly constant width, so the full ChemBERTa model's mean width grows only from 3.12 in distribution to 3.46 on unseen drugs while its RMSE grows more than fourfold. The misses are also asymmetric: on unseen drugs, the true response falls below the lower bound for 43.7\% of pairs and above the upper bound for 26.9\%, so the model mostly overestimates resistance to new drugs, driven by the most potent held-out drugs.
 
 \begin{table}[t]
   \caption{Coverage (target 0.90) and RMSE (ln IC50) on each test subset, ordered by severity of shift. $\alpha = 0.1$.}
@@ -222,33 +223,33 @@ The intervals barely respond to the shift. With an absolute-residual score, CV+ 
     \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9}
     Model & Coverage & RMSE & Coverage & RMSE & Coverage & RMSE & Coverage & RMSE \\
     \midrule
-    Full (ChemBERTa)        & 0.925 & 0.89 & 0.819 & 1.25 & 0.362 & 4.33 & 0.365 & 4.25 \\
-    Full (fingerprint)      & 0.927 & 0.89 & 0.826 & 1.25 & 0.385 & 3.89 & 0.387 & 3.85 \\
-    Drug-only (ChemBERTa)   & 0.907 & 1.46 & 0.908 & 1.45 & 0.375 & 4.63 & 0.381 & 4.50 \\
-    Drug-only (fingerprint) & 0.907 & 1.46 & 0.909 & 1.45 & 0.553 & 3.92 & 0.570 & 3.84 \\
-    Expression-only         & 0.905 & 2.37 & 0.898 & 2.41 & 0.609 & 4.25 & 0.606 & 4.24 \\
-    Permuted expression     & 0.908 & 1.46 & 0.911 & 1.46 & 0.410 & 4.55 & 0.420 & 4.41 \\
+    Full (ChemBERTa)        & 0.925 & 0.91 & 0.822 & 1.26 & 0.295 & 4.11 & 0.303 & 4.05 \\
+    Full (fingerprint)      & 0.927 & 0.91 & 0.822 & 1.26 & 0.359 & 3.98 & 0.354 & 3.96 \\
+    Drug-only (ChemBERTa)   & 0.906 & 1.46 & 0.908 & 1.45 & 0.485 & 4.00 & 0.496 & 3.88 \\
+    Drug-only (fingerprint) & 0.907 & 1.46 & 0.908 & 1.45 & 0.487 & 4.06 & 0.494 & 3.98 \\
+    Expression-only         & 0.905 & 2.37 & 0.896 & 2.41 & 0.609 & 4.26 & 0.606 & 4.23 \\
+    Permuted expression     & 0.908 & 1.46 & 0.910 & 1.46 & 0.412 & 4.29 & 0.419 & 4.17 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/coverage.pdf}
-  \caption{(a) Empirical coverage and (b) mean interval width by test subset. Dashed line: 0.90 target. Dotted line: the $1-2\alpha$ CV+ guarantee. Every variant falls below the guarantee on unseen drugs, while interval widths barely change.}
+  \includegraphics[width=\textwidth]{figures/coverage.png}
+  \caption{(a) Empirical coverage and (b) mean interval width by test subset. Dashed line: 0.90 target. Dotted line: the $1-2\alpha$ CV+ guarantee. Every variant falls below the guarantee on unseen drugs, while interval widths grow far less than the error.}
   \label{fig:coverage}
 \end{figure}
 
 \subsection{Why coverage fails on unseen drugs}
 \label{sec:level-shift}
 
-The held-out drugs are much more potent than the training drugs (mean ln IC50 1.06 against 3.01; Table~\ref{tab:splits}). To separate a model that misjudges a new drug's overall potency from one that cannot rank cell lines for it, we subtracted each held-out drug's mean error from its predictions. For the full ChemBERTa model, this lowers the RMSE on unseen drugs from 4.33 to 1.45, so per-drug offsets account for 89\% of the squared error (87\% for the full fingerprint model; Figure~\ref{fig:level-shift}b). The remaining within-drug error is larger than the out-of-fold error the intervals were calibrated on (0.93), but a third of the raw error. Within each new drug, the full models still order cell lines reasonably well: the median within-drug Pearson correlation is 0.57 for ChemBERTa and 0.63 for fingerprints, against 0.80 in distribution.
+The held-out drugs are much more potent than the training drugs (mean ln IC50 1.06 against 3.01; Table~\ref{tab:splits}). To separate a model that misjudges a new drug's overall potency from one that cannot rank cell lines for it, we subtracted each held-out drug's mean error from its predictions. For the full ChemBERTa model, this lowers the RMSE on unseen drugs from 4.11 to 1.44, so per-drug offsets account for 88\% of the squared error (also 88\% for the full fingerprint model; Figure~\ref{fig:level-shift}b). The remaining within-drug error is larger than the out-of-fold error the intervals were calibrated on (0.96), but about a third of the raw error. Within each new drug, the full models still order cell lines reasonably well: the median within-drug Pearson correlation is 0.57 for ChemBERTa and 0.66 for fingerprints, against 0.79 and 0.80 in distribution.
 
-The offsets follow a clear pattern (Figure~\ref{fig:level-shift}a). The full models' mean predictions for the 33 new drugs fall in a narrow band of about 0 to 5 ln units, while the drugs' true means range from $-5.2$ (romidepsin) to $10.3$ (ascorbate). The models pull each new drug toward the typical potency of training drugs, so very potent drugs are predicted too resistant and weak ones too sensitive. This explains the asymmetric misses in Section~\ref{sec:main-results}, because the held-out set is dominated by potent drugs. In the held-out cluster of cytotoxic natural products (mean ln IC50 $-0.22$), the full ChemBERTa model's predictions are too high by 2.4 on average and coverage is 0.29. The other held-out cluster has a typical mean response (2.86) and little net bias ($+0.31$), yet its coverage is only 0.47, because errors in opposite directions cancel in the average but not drug by drug. CV+ cannot account for this: its residuals come from training drugs, whose potency the models have already learned, so the intervals reflect within-drug error but not uncertainty about a new drug's level.
+The offsets follow a clear pattern (Figure~\ref{fig:level-shift}a). The full models' mean predictions for the 33 new drugs fall in a narrow band of about 0 to 5 ln units, while the drugs' true means range from $-5.2$ (romidepsin) to $10.3$ (ascorbate). The models pull each new drug toward the typical potency of training drugs, so very potent drugs are predicted too resistant and weak ones too sensitive. This explains the asymmetric misses in Section~\ref{sec:main-results}, because the held-out set is dominated by potent drugs. In the held-out cluster of cytotoxic natural products (mean ln IC50 $-0.22$), the full ChemBERTa model's predictions are too high by 2.2 on average and coverage is 0.28. The other held-out cluster has a typical mean response (2.86) and a small net bias ($+0.47$), yet its coverage is only 0.31, because errors in opposite directions cancel in the average but not drug by drug. CV+ cannot account for this: its residuals come from training drugs, whose potency the models have already learned, so the intervals reflect within-drug error but not uncertainty about a new drug's level.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/level_shift.pdf}
+  \includegraphics[width=\textwidth]{figures/level_shift.png}
   \caption{Unseen-drug error is mostly a per-drug offset. (a) Mean predicted versus mean true ln IC50 for each of the 33 held-out drugs, for the two full models, by held-out drug cluster; the dashed line is $y = x$. Predictions are compressed toward the typical training-drug level. (b) RMSE on unseen drugs before and after removing each drug's mean error.}
   \label{fig:level-shift}
 \end{figure}
@@ -256,13 +257,13 @@ The offsets follow a clear pattern (Figure~\ref{fig:level-shift}a). The full mod
 \subsection{Per-drug and per-cell-line coverage}
 \label{sec:per-entity}
 
-Coverage over a whole test subset can hide failures on individual drugs and cell lines (Figure~\ref{fig:per-entity}, Table~\ref{tab:per-entity}). In distribution, the full ChemBERTa model's median per-drug coverage is 0.941, yet 57 of 201 drugs fall below the 0.90 target. The expression-only model shows the problem most clearly: it reaches 0.905 overall but covers fewer than half of the measurements for 16 of 201 drugs, because it cannot tell drugs apart.
+Coverage over a whole test subset can hide failures on individual drugs and cell lines (Figure~\ref{fig:per-entity}, Table~\ref{tab:per-entity}). In distribution, the full ChemBERTa model's median per-drug coverage is 0.944, yet 57 of 201 drugs fall below the 0.90 target. The expression-only model shows the problem most clearly: it reaches 0.905 overall but covers fewer than half of the measurements for 16 of 201 drugs, because it cannot tell drugs apart.
 
-On unseen cell lines, the full ChemBERTa model's median per-cell-line coverage is 0.839, and 127 of 156 lines fall below target. Coverage varies by cancer type, from 0.796 for the melanoma cluster to 0.886 for the T-lymphoblastic leukemia cluster. It also varies by sequencing site: held-out lines sequenced at the Sanger Institute are covered at 0.791, against 0.834 for Broad lines, despite the site-balance constraint on the hold-out set. On unseen drugs, the median per-drug coverage is 0.235, and 21 of 33 drugs fall below 0.50.
+On unseen cell lines, the full ChemBERTa model's median per-cell-line coverage is 0.839, and 127 of 156 lines fall below target. Coverage varies by cancer type, from 0.806 for the melanoma cluster to 0.869 for the T-lymphoblastic leukemia cluster. It also varies by sequencing site: held-out lines sequenced at the Sanger Institute are covered at 0.804, against 0.832 for Broad lines, despite the site-balance constraint on the hold-out set. On unseen drugs, the median per-drug coverage is 0.135, and 25 of 33 drugs fall below 0.50.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/per_entity.pdf}
+  \includegraphics[width=\textwidth]{figures/per_entity.png}
   \caption{Per-entity coverage for the full ChemBERTa model: (a) per drug and (b) per cell line, by test subset. Entities with fewer than 10 measurements are omitted. Dashed line: 0.90 target.}
   \label{fig:per-entity}
 \end{figure}
@@ -273,9 +274,6 @@ On unseen cell lines, the full ChemBERTa model's median per-cell-line coverage i
   \centering
   \small
   \setlength{\tabcolsep}{3pt}
-  % Values generated by src/paper/make_figures.py (paper/tables/per_entity.tex).
-  % To load that file instead, replace the rows below with:
-  %   \makeatletter \@@input tables/per_entity.tex \makeatother
   \begin{tabular}{l rrr rrr}
     \toprule
     & \multicolumn{3}{c}{Drugs} & \multicolumn{3}{c}{Cell lines} \\
@@ -283,16 +281,16 @@ On unseen cell lines, the full ChemBERTa model's median per-cell-line coverage i
     Subset & $n$ & Median [IQR] & $<$0.90 / $<$0.50 & $n$ & Median [IQR] & $<$0.90 / $<$0.50 \\
     \midrule
     \multicolumn{7}{l}{\textit{Full (ChemBERTa)}} \\
-    \quad In-distribution & 201 & 0.941 [0.895, 0.974] & 57 / 0 & 769 & 0.938 [0.889, 1.000] & 226 / 0 \\
-    \quad Unseen cell & 201 & 0.825 [0.740, 0.916] & 134 / 1 & 156 & 0.839 [0.793, 0.880] & 127 / 4 \\
-    \quad Unseen drug & 33 & 0.235 [0.025, 0.722] & 30 / 21 & 785 & 0.364 [0.314, 0.400] & 785 / 771 \\
-    \quad Unseen both & 33 & 0.346 [0.039, 0.689] & 30 / 21 & 156 & 0.371 [0.321, 0.400] & 156 / 151 \\
+    \quad In-distribution & 201 & 0.944 [0.890, 0.975] & 57 / 0 & 769 & 0.938 [0.889, 1.000] & 216 / 0 \\
+    \quad Unseen cell & 201 & 0.827 [0.756, 0.916] & 133 / 1 & 156 & 0.839 [0.790, 0.880] & 127 / 3 \\
+    \quad Unseen drug & 33 & 0.135 [0.037, 0.449] & 32 / 25 & 785 & 0.286 [0.250, 0.343] & 785 / 781 \\
+    \quad Unseen both & 33 & 0.175 [0.029, 0.485] & 31 / 25 & 156 & 0.294 [0.248, 0.343] & 156 / 155 \\
     \midrule
     \multicolumn{7}{l}{\textit{Full (fingerprint)}} \\
-    \quad In-distribution & 201 & 0.945 [0.897, 0.973] & 54 / 0 & 769 & 0.938 [0.895, 1.000] & 206 / 0 \\
-    \quad Unseen cell & 201 & 0.831 [0.745, 0.923] & 134 / 0 & 156 & 0.844 [0.801, 0.890] & 130 / 4 \\
-    \quad Unseen drug & 33 & 0.395 [0.081, 0.695] & 30 / 19 & 785 & 0.389 [0.333, 0.429] & 785 / 723 \\
-    \quad Unseen both & 33 & 0.490 [0.107, 0.670] & 31 / 17 & 156 & 0.389 [0.340, 0.444] & 156 / 134 \\
+    \quad In-distribution & 201 & 0.945 [0.895, 0.976] & 54 / 0 & 769 & 0.938 [0.895, 1.000] & 205 / 0 \\
+    \quad Unseen cell & 201 & 0.825 [0.744, 0.923] & 133 / 1 & 156 & 0.840 [0.792, 0.882] & 130 / 3 \\
+    \quad Unseen drug & 33 & 0.240 [0.069, 0.703] & 31 / 19 & 785 & 0.343 [0.294, 0.400] & 785 / 761 \\
+    \quad Unseen both & 33 & 0.302 [0.066, 0.625] & 31 / 19 & 156 & 0.343 [0.312, 0.400] & 156 / 153 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -301,17 +299,17 @@ On unseen cell lines, the full ChemBERTa model's median per-cell-line coverage i
 \label{sec:ablations}
 
 \paragraph{Cell features.}
-Expression features carry real cell-specific signal. In distribution, adding them lowers the RMSE from 1.46 (drug-only) to 0.89 and raises $R^2$ from 0.666 to 0.875. Drug identity alone thus explains about two-thirds of the variance, consistent with \citet{codice2025}. The permuted-expression model, which receives realistic expression profiles assigned to the wrong cell lines, matches the drug-only model on every subset (RMSE 1.46 in distribution, 1.46 on unseen cell lines). Its within-drug correlation is $-0.03$, against 0.80 for the full model, so the full model's gain comes from cell-specific information rather than extra capacity.
+Expression features carry real cell-specific signal. In distribution, adding them lowers the RMSE from 1.46 (drug-only) to 0.91 and raises $R^2$ from 0.666 to 0.870. Drug identity alone thus explains about two-thirds of the variance, consistent with \citet{codice2025}. The permuted-expression model, which receives realistic expression profiles assigned to the wrong cell lines, matches the drug-only model in distribution and on unseen cell lines (RMSE 1.46 on both). Its within-drug correlation is $-0.02$, against 0.79 for the full model, so the full model's gain comes from cell-specific information rather than extra capacity.
 
 \paragraph{Drug representation.}
-ChemBERTa embeddings and fingerprints perform identically in distribution (full-model RMSE 0.889 and 0.888), but fingerprints generalize better to unseen drugs: RMSE 3.89 against 4.33, and Pearson correlation 0.445 against 0.066. Without cell features the gap widens: the ChemBERTa-only model's predictions on unseen drugs are negatively correlated with the truth ($r = -0.34$), while the fingerprint-only model's are positively correlated ($r = 0.44$) and reach the highest unseen-drug coverage of any drug-based model (0.553). One possible explanation, which we did not test, is that mean-pooled ChemBERTa embeddings partly encode SMILES length: the held-out drugs have much longer SMILES strings than training drugs (104 against 54 characters on average), which would place them outside the embedding region the model learned from.
+ChemBERTa embeddings and fingerprints perform identically in distribution (full-model RMSE 0.908 and 0.906), but fingerprints generalize better to unseen drugs, most clearly in how well the predictions track the truth: Pearson correlation 0.47 against 0.17, with RMSE 3.98 against 4.11 and coverage 0.359 against 0.295. Without cell features, the two representations reach similar unseen-drug RMSE (4.06 for fingerprints, 4.00 for ChemBERTa) and coverage (0.487 and 0.485), but the correlation gap remains: $r = 0.48$ for the fingerprint-only model against $0.13$ for the ChemBERTa-only model. One possible explanation, which we did not test, is that mean-pooled ChemBERTa embeddings partly encode SMILES length: the held-out drugs have much longer SMILES strings than training drugs (104 against 54 characters on average), which would place them outside the embedding region the model learned from.
 
 \subsection{Limitations}
 \label{sec:limitations}
 
 \paragraph{CV+ assumptions.} Each fold model's checkpoint and stopping epoch were selected on the same fold that supplies its CV+ residuals, so the residuals may be slightly optimistic. In-distribution coverage nonetheless exceeds the target for every variant (0.905--0.927). A separate inner validation split would remove this dependence.
 
-\paragraph{Single run.} Each variant was trained once at the final configuration, without fixed seeds, so we cannot report variability across runs, and differences of a few hundredths in coverage or RMSE should not be read as meaningful. Hyperparameters were set by hand rather than searched, but one value (dropout) was changed after a preliminary round of results on the held-out subsets was already available, so those subsets are not a fully untouched estimate of generalization.
+\paragraph{Single run.} Each variant was trained once at the final configuration, without fixed seeds, so we cannot report variability across runs, and differences of a few hundredths in coverage or RMSE should not be read as meaningful. The deeper architecture we trained first gave nearly the same in-distribution results but moved some unseen-drug results considerably (the ChemBERTa-only model's unseen-drug correlation was $-0.34$ rather than $0.13$), so differences between variants on unseen drugs are less certain than those in distribution. Hyperparameters were set by hand rather than searched, but dropout and the model size were changed after results on the held-out subsets were already available, so those subsets are not a fully untouched estimate of generalization.
 
 \paragraph{Scope of the shifts.} The drug hold-out consists of two clusters dominated by cytotoxic chemotherapies and natural products, so our unseen-drug results describe this particular chemical shift rather than new drugs in general. Cluster structure was weak for both drugs and cell lines (silhouette 0.086 and 0.017), and a different seed or $k$ would hold out different entities.
 
@@ -326,7 +324,7 @@ We measured what happens to conformal prediction intervals on anti-cancer drug
 response when the test data stop being exchangeable with the calibration data.
 Coverage degraded in proportion to the severity of the shift, and on unseen drugs
 every one of our six model variants fell below the $1-2\alpha$ floor that CV+
-guarantees under exchangeability---in the worst case covering barely a third of the
+guarantees under exchangeability---in the worst case covering fewer than a third of the
 measurements it promised to cover nine times in ten. A practitioner who read these
 intervals as a confidence statement about a new compound would be badly misled.
 
@@ -344,7 +342,8 @@ far an input sits from the training distribution, or a calibration set construct
 contain drug-level shifts rather than only within-drug noise, would target the error
 that actually occurs. Our ablation offers a second, cheaper lever: Morgan
 fingerprints and ChemBERTa embeddings were indistinguishable in distribution, yet
-fingerprints generalized substantially better to new chemistry. In-distribution
+predictions from fingerprints tracked the responses to new chemistry far more
+closely. In-distribution
 accuracy was no guide to that difference, which is a reason to evaluate drug
 representations under the shift one expects to face.
 
