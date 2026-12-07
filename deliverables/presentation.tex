@@ -170,11 +170,100 @@
 \end{frame}
  
 \begin{frame}{Clustering}
-	
+	\begin{block}{Hold out whole clusters, not random pairs}
+	\small
+	Random splits keep near-copies of test drugs and cell lines in training.
+	We cluster each with $k$-means and withhold whole clusters.
+	\end{block}
+
+	\vspace{1mm}
+	\footnotesize
+	\textcolor{DrugRed}{\textbf{Drugs}}: ChemBERTa embeddings, $k=9$
+	\hfill held out \textbf{33 of 234}\par
+	\resizebox{\textwidth}{!}{\begin{tikzpicture}
+		\def\x{0}
+		\foreach \s/\h in {10/0,46/0,15/1,17/0,18/1,35/0,16/0,33/0,44/0}{
+			\pgfmathsetmacro\xn{\x+\s*100/234}
+			\ifnum\h=1 \fill[DrugRed] (\x mm,0) rectangle (\xn mm,5mm);
+			\else \fill[DrugRed!12] (\x mm,0) rectangle (\xn mm,5mm); \fi
+			\draw[white,line width=0.6pt] (\xn mm,0)--(\xn mm,5mm);
+			\global\let\x\xn
+		}
+		\draw[DrugRed] (0,0) rectangle (100mm,5mm);
+	\end{tikzpicture}}\par
+	\vspace{2mm}
+	\textcolor{CellBlue}{\textbf{Cell lines}}: expression profiles, $k=18$
+	\hfill held out \textbf{156 of 943}\par
+	\resizebox{\textwidth}{!}{\begin{tikzpicture}
+		\def\x{0}
+		\foreach \s/\h in {59/0,33/0,84/0,54/1,93/0,40/1,26/0,26/0,21/0,13/0,62/0,26/0,44/1,109/0,78/0,18/1,119/0,38/0}{
+			\pgfmathsetmacro\xn{\x+\s*100/943}
+			\ifnum\h=1 \fill[CellBlue] (\x mm,0) rectangle (\xn mm,5mm);
+			\else \fill[CellBlue!12] (\x mm,0) rectangle (\xn mm,5mm); \fi
+			\draw[white,line width=0.6pt] (\xn mm,0)--(\xn mm,5mm);
+			\global\let\x\xn
+		}
+		\draw[CellBlue] (0,0) rectangle (100mm,5mm);
+	\end{tikzpicture}}\par
+	{\centering\scriptsize\color{black!60} Each segment is one cluster, sized by membership; dark segments are held out.\par}
+
+	\vspace{2mm}
+	\begin{itemize}\setlength{\itemsep}{2pt}
+		\item Cluster structure is weak (silhouette 0.086 for drugs, 0.017 for cell lines), so we chose $k$ for usable hold-outs rather than from an elbow.
+		\item At $k=4$, cell lines largely grouped by which lab measured their genes (Broad vs.\ Sanger); at $k=18$, much less so (agreement 0.45 vs.\ 0.10).
+	\end{itemize}
+
+	\note[itemize]{
+		\item $k$-means: groups points so each is close to its cluster's average; here a point is one drug (768 ChemBERTa numbers) or one cell line (expression of 36,369 genes).
+		\item Why whole clusters: holding out a random drug still leaves its near-identical relatives in training, which is barely a shift. Withholding a cluster removes the whole family.
+		\item Silhouette near 0 means clusters overlap; there are no natural groups, so we picked $k$ for the hold-out, not from an elbow.
+		\item Expression was measured at two sites (Broad, Sanger). At $k=4$ the clusters largely split by site, so holding one out would test a lab difference, not biology. At $k=18$ the overlap is small, and we required the held-out lines' Broad fraction to be within $\pm 0.10$ of the overall 0.58.
+		\item Procedure: visit clusters in a seeded random order, skip any holding more than 25\% of entities, add one whenever it brings the held-out share closer to 15\% (result: 14.1\% of drugs, 16.5\% of cell lines).
+		\item What was held out: mostly cytotoxic chemotherapies and natural products. Three of the four cell-line clusters are largely one cancer type (small-cell lung, melanoma, T-lymphoblastic leukemia); the fourth mixes 21 solid-tumor types.
+	}
 \end{frame}
  
 \begin{frame}{Train/Test Split \& Cross-Validation}
-	
+	\centering
+	\resizebox{0.94\textwidth}{!}{%
+	\begin{tikzpicture}[font=\small,
+		q/.style={draw=black!50,align=center},
+		fold/.style={draw=black!45,fill=white,minimum height=12mm,minimum width=10mm,inner sep=0pt}]
+		\fill[gray!10] (0,2.2) rectangle (7.6,5.2);
+		\fill[DrugRed!14] (7.6,2.2) rectangle (11,5.2);
+		\fill[CellBlue!14] (0,0) rectangle (7.6,2.2);
+		\fill[FinalPurple!14] (7.6,0) rectangle (11,2.2);
+		\draw[black!50] (0,0) rectangle (11,5.2);
+		\draw[black!50] (7.6,0)--(7.6,5.2) (0,2.2)--(11,2.2);
+		\node[DrugRed,font=\small\bfseries] at (3.8,5.55) {Seen drugs (201)};
+		\node[DrugRed,font=\small\bfseries] at (9.3,5.55) {Held-out drugs (33)};
+		\node[CellBlue,font=\small\bfseries,align=right,anchor=east] at (-0.15,3.7) {Seen\\cell lines\\(787)};
+		\node[CellBlue,font=\small\bfseries,align=right,anchor=east] at (-0.15,1.1) {Held-out\\cell lines\\(156)};
+		\node[font=\small] at (2.95,4.7) {\textbf{Train}: 5 CV folds, 128,478 rows};
+		\foreach \i in {1,...,5}
+			\node[fold] at ({0.25+0.5+(\i-1)*1.1},3.3) {\i};
+		\node[fold,minimum width=1.5cm,fill=black!6,align=center] at (6.6,3.3) {\textbf{test\_id}\\[-0.5mm]\footnotesize 14,302};
+		\node[font=\footnotesize,text=black!60] at (6.6,4.25) {random 10\%};
+		\node[align=center] at (9.3,3.7) {\textbf{unseen\_drug}\\23,990 rows};
+		\node[align=center] at (3.8,1.1) {\textbf{unseen\_cell}\\27,749 rows};
+		\node[align=center] at (9.3,1.1) {\textbf{unseen\_both}\\4,488 rows};
+	\end{tikzpicture}}
+
+	\vspace{1mm}
+	\raggedright\footnotesize
+	\begin{itemize}\setlength{\itemsep}{2pt}
+		\item Held-out drugs and cell lines never enter training, PCA, or calibration, so each test subset isolates one kind of shift.
+		\item Seen pairs: a random 10\% form \emph{test\_id}; the rest go to 5 random folds (repeat measurements stay together).
+		\item Held-out drugs are far more potent: mean $\ln(\mathrm{IC}_{50})$ \alert{1.06} vs.\ 3.01 in training.
+	\end{itemize}
+
+	\note[itemize]{
+		\item Grid: every measurement is a (drug, cell line) pair, so whether each side was held out decides its subset.
+		\item test\_id is the in-distribution check: the same drugs and cell lines as training, but new pairings.
+		\item Folds are random at the pair level, so each fold contains nearly every training drug and cell line (201 drugs, 786--787 lines).
+		\item 6,128 pairs were measured twice; both copies always land in the same subset and fold so no answer leaks between train and test.
+		\item The potency gap (1.06 vs 3.01) matters for the results: models pull new drugs toward the training level.
+	}
 \end{frame}
  
 \begin{frame}{Dimensionality Reduction}
