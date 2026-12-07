@@ -9,7 +9,7 @@
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,calc}
 \setbeamerfont{note page}{size=\scriptsize}
-
+ 
 \beamertemplatenavigationsymbolsempty
 \setbeamertemplate{footline}{}
 \setbeamertemplate{caption}{\centering\scriptsize\insertcaption\par}
@@ -20,33 +20,66 @@
 \definecolor{CellBlue}{HTML}{2878B5}
 \definecolor{FinalPurple}{HTML}{6F28B5}
 \newcommand{\header}[1]{{\centering\textbf{#1}\par}}
-
+ 
 \title{Calibrated Uncertainty Under Distribution Shift for Anti-Cancer Drug Response Prediction}
 \author{Irshad Guliyev \and Connor Lum \and Ryan Lum}
 \institute{16:198:550 -- Massive Data Mining\\Rutgers University}
 \date{December 9, 2026}
-
+ 
 \begin{document}
-
+ 
 \begin{frame}
 	\titlepage
 \end{frame}
-
+ 
 \begin{frame}{Introduction}
-	
+	\begin{block}{Problem}
+	\footnotesize
+	Predict a drug's potency, $\ln(\mathrm{IC}_{50})$, against a cancer cell line from drug structure and cell-line gene expression, and say how far each prediction can be trusted. The cases that matter most, a new drug or a new tumor type, are where a model's own confidence is least reliable.
+	\end{block}
+ 
+	\begin{block}{Gap}
+	\footnotesize
+	Conformal prediction gives intervals with guaranteed coverage and has been applied on GDSC, but the guarantee assumes calibration and test data are exchangeable. New drugs and tumor types break that assumption, and prior work has not measured whether the guarantee survives there.
+	\end{block}
+ 
+	\begin{block}{Approach}
+	\footnotesize
+	Cluster GDSC2 drugs by structure and cell lines by expression, and withhold whole clusters as unseen-drug, unseen-cell, and unseen-both test sets. Train six model variants, wrap each in CV+ at target coverage 0.90, and measure coverage as the shift grows.
+	\end{block}
 \end{frame}
-
+ 
 \begin{frame}{Related Works}
-  
+	\begin{block}{Drug response prediction}
+	\footnotesize
+	\begin{itemize}\setlength{\itemsep}{1pt}
+		\item Adam et al.\ (2020) and Sharifi-Noghabi et al.\ (2021): reviews and guidelines; most work uses cell lines and gene expression.
+		\item TransCDR (Xia et al., 2024): pretrained drug encoders incl.\ ChemBERTa; holds out drug scaffolds and cell-line $k$-means clusters. Closest to our split design.
+	\end{itemize}
+	\end{block}
+ 
+	\begin{block}{Conformal prediction on GDSC}
+	\footnotesize
+	\begin{itemize}\setlength{\itemsep}{1pt}
+		\item Lenhof et al.\ (2024): per-drug conformal models with random splits; coverage under distribution shift left as future work.
+	\end{itemize}
+	\end{block}
+ 
+	\begin{block}{How GDSC splits are evaluated}
+	\footnotesize
+	\begin{itemize}\setlength{\itemsep}{1pt}
+		\item Codic\`e et al.\ (2025): results depend heavily on the split. Drugs explain most IC$_{50}$ variance, so global metrics can look good while the model learns little per cell line. Report per-drug and per-cell-line metrics.
+	\end{itemize}
+	\end{block}
 \end{frame}
-
+ 
 \begin{frame}{Dataset}
 	\begin{block}{GDSC2 drug screen}
 	\footnotesize
 	\textbf{Genomics of Drug Sensitivity in Cancer 2} (fitted dose-response release, 27 October 2023).\\
 	Target: natural-log half-maximal inhibitory concentration, \(\ln(\mathrm{IC}_{50})\), the drug concentration at which a cell line's viability is reduced by 50\%.
 	\end{block}
-
+ 
 	\vspace{2mm}
 	\centering
 	\resizebox{0.96\textwidth}{!}{%
@@ -92,11 +125,11 @@
 	\draw[arr,draw=DrugRed] (drug.south)--(target.east);
 	\end{tikzpicture}%
 	}
-
+ 
 	\vspace{1mm}
 	\scriptsize Raw release: 242,036 measurements; quality control and data availability reduce the analysis set to 199,007 measurements.
 \end{frame}
-
+ 
 \begin{frame}{Cell and Drug Features}
 	\header{Cell-Line Features}
 	\vspace{1mm}
@@ -111,9 +144,9 @@
 	\draw[arr] (id)--(tpm);
 	\end{tikzpicture}%
 	}\par
-
+ 
 	\vspace{1.5em}
-
+ 
 	\header{Drug Features}
 	\vspace{1mm}
 	\resizebox{\textwidth}{!}{%
@@ -135,15 +168,15 @@
 	\end{tikzpicture}%
 	}\par
 \end{frame}
-
+ 
 \begin{frame}{Clustering}
 	
 \end{frame}
-
+ 
 \begin{frame}{Train/Test Split \& Cross-Validation}
 	
 \end{frame}
-
+ 
 \begin{frame}{Dimensionality Reduction}
 	\begin{block}{PCA}
 	\small
@@ -151,7 +184,7 @@
 	787 cell lines and 201 drugs. The fitted mean and components are then applied
 	unchanged to held-out entities.
 	\end{block}
-
+ 
 	\vspace{1em}
 	\centering
 	\renewcommand{\arraystretch}{1.18}
@@ -165,11 +198,11 @@
 	Morgan fingerprint & 2,048 & 190 & 99.15\% \\
 	\bottomrule
 	\end{tabular}
-
+ 
 	\vspace{1em}
 	\scriptsize The retained components explain 99.0\% of expression variance, 99.96\% of ChemBERTa variance, and 99.15\% of fingerprint variance.
 \end{frame}
-
+ 
 \begin{frame}{Model Variants: Feature Ablations}
   \begin{itemize}
     \item Two full models combine expression with either ChemBERTa embeddings or Morgan fingerprints.
@@ -178,7 +211,7 @@
     \item All six variants use the identical splits and CV+ calibration set.
   \end{itemize}
 \end{frame}
-
+ 
 \begin{frame}{Model Architecture}
 	\centering
 	\resizebox{\textwidth}{!}{%
@@ -210,19 +243,19 @@
 	\end{tikzpicture}
 	}
 	\vspace{2mm}
-
+ 
 	\small {Full models: each input branch uses 512 units, then projects to a shared 256-dimensional latent space; the summed representation feeds a 512-unit prediction head.
-
+ 
 	Drug-only models use 1,024 then 512 units. Cell-only uses the same widths. Each uses residual blocks and dropout 0.1 before output.}
 \end{frame}
-
+ 
 \begin{frame}{Training}
 	\begin{block}{Five-fold training}
 	\small
 	For each of the six model variants, fit five fold models. For each model, one fold is
 	held out for validation, while the other four folds provide the training set. We keep the weights at the lowest validation loss for each fold.
 	\end{block}
-
+ 
 	\vspace{1mm}
 	\centering
 	\begin{columns}[onlytextwidth,T]
@@ -249,16 +282,31 @@
 	\end{column}
 	\end{columns}
 \end{frame}
-
+ 
 \begin{frame}{Conformal Prediction}
-	% explain CV+ conformal prediction process
-
+	\begin{block}{CV+ (Barber et al., 2021)}
+	\footnotesize
+	Because data is limited, we used CV+, a $K$-fold method in which every training pair serves for both training and calibration.
+	\end{block}
+ 
+	\footnotesize
+	\begin{itemize}\setlength{\itemsep}{0pt}
+		\item $\hat{\mu}_{-k(i)}$: the fold model not trained on pair $i$, with out-of-fold residual $R_i = |y_i - \hat{\mu}_{-k(i)}(x_i)|$.
+		\item For a test pair $x$, take each training pair's held-out model prediction for $x$ and shift it down and up by that pair's residual: $\hat{\mu}_{-k(i)}(x) \pm R_i$. The interval runs from the lower $\alpha$ quantile of the lowered values to the upper $1-\alpha$ quantile of the raised values.
+		\item The point prediction is the average of the five fold models.
+		\item Under exchangeability of calibration and test data, CV+ guarantees coverage of at least $1-2\alpha$ and typically comes close to $1-\alpha$.
+	\end{itemize}
+ 
+	\begin{block}{Our setting}
+	\footnotesize
+	$\alpha = 0.1$: target coverage 0.90, guaranteed floor $1-2\alpha = 0.80$.
+	\end{block}
 \end{frame}
-
+ 
 \begin{frame}{Results: Coverage Under Shift}
 	\centering
 	\includegraphics[width=0.92\textwidth]{../output/test/coverage.png}
-
+ 
 	\vspace{1mm}
 	\raggedright\footnotesize
 	\begin{itemize}\setlength{\itemsep}{2pt}
@@ -266,7 +314,7 @@
 		\item Coverage falls with the shift: the full ChemBERTa model drops from 0.925 to 0.822 on unseen cell lines and to \alert{0.295} on unseen drugs, where \alert{every} variant falls below the $1-2\alpha = 0.80$ CV+ guarantee.
 		\item Intervals barely react: the full ChemBERTa width grows from 3.12 to 3.46 while its RMSE grows more than fourfold (0.91 to 4.11).
 	\end{itemize}
-
+ 
     \note[itemize]{
 		\item Prediction interval: a range that should contain the true $\ln(\mathrm{IC}_{50})$; ``90\%'' means about 90\% of intervals contain the truth across many predictions, not confidence that one prediction is right.
 		\item Coverage = fraction of true values that land inside their intervals.
@@ -274,11 +322,11 @@
 		\item Error grew $4.5\times$ (RMSE $0.91 \to 4.11$) but width only 11\% ($3.12 \to 3.46$). Widths come from errors on familiar drugs, so the intervals stay narrow while being wrong: overconfident.
 	}
 \end{frame}
-
+ 
 \begin{frame}{Why Coverage Fails on Unseen Drugs}
 	\centering
 	\includegraphics[width=0.86\textwidth]{../output/test/level_shift.png}
-
+ 
 	\vspace{1mm}
 	\raggedright\footnotesize
 	\begin{itemize}\setlength{\itemsep}{2pt}
@@ -286,7 +334,7 @@
 		\item New drugs are pulled toward typical training potency: predicted means stay between about 0 and 5, while true means span $-5.2$ to 10.3. Coverage is below 0.50 for 25 of 33 new drugs.
 		\item Within a new drug, cell lines are still ranked reasonably well (median within-drug Pearson 0.57--0.66).
 	\end{itemize}
-
+ 
     \note[itemize]{
 		\item Per-drug offset = a drug's average error (prediction $-$ truth) over all its cell lines; one number per drug.
 		\item How we found it: rankings within a drug were good but accuracy was bad, and predicted drug averages were squeezed into 0--5. That suggested each drug's predictions were shifted as a block.
@@ -296,7 +344,7 @@
 	}
     
 \end{frame}
-
+ 
 \begin{frame}{Ablations}
 	\begin{columns}[onlytextwidth,T]
 	\begin{column}{0.48\textwidth}
@@ -320,10 +368,10 @@
 		\end{block}
 	\end{column}
 	\end{columns}
-
+ 
 	\vspace{3mm}
 	\footnotesize A deeper version with 6--18$\times$ the parameters matched our models in distribution (RMSE within 0.02).
-
+ 
     \note[itemize]{
 		\item Expression = gene expression from RNA-seq: how active each gene is (TPM, $\log_2(\mathrm{TPM}+1)$), one number per gene; not the RNA sequences themselves.
 		\item Drug-only models give the same prediction for every cell line a drug is tested on.
@@ -332,7 +380,7 @@
 	}
     
 \end{frame}
-
+ 
 \begin{frame}{Conclusions}
 	\small
 	\begin{itemize}\setlength{\itemsep}{4pt}
@@ -341,10 +389,10 @@
 		\item \textbf{Wider intervals are not the fix.} Shift-aware scores, or calibration sets that contain drug-level shift, would target the error that actually occurs.
 		\item \textbf{Evaluate representations under the expected shift:} in-distribution accuracy hid the fingerprint advantage.
 	\end{itemize}
-
+ 
 	\vspace{2mm}
 	\footnotesize\textbf{Caveat:} each variant was trained once without fixed seeds, so differences between variants on unseen drugs are less certain.
-
+ 
    	\note[itemize]{
 		\item 1: Coverage falls as the shift gets harder ($0.925 \to 0.822 \to 0.295$); new drugs break exchangeability, so the floor is not guaranteed there.
 		\item 2: About 88\% of the error is one offset per drug; the model ranks cell lines well but gets each new drug's level wrong.
@@ -354,16 +402,14 @@
 	}
     
 \end{frame}
-
-
-
-
+ 
+ 
+ 
+ 
 \begin{frame}{}
-	\centering
 	Thank you!
-
-	\vspace{3em}
+	\vspace{1em}
 	\header{Questions?}
 \end{frame}
-
+ 
 \end{document}
