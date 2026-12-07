@@ -11,7 +11,7 @@
 \usepackage{booktabs}       % professional-quality tables
 \usepackage{amsfonts}       % blackboard math symbols
 \usepackage{nicefrac}       % compact symbols for 1/2, etc.
-\usepackage{microtype}      % microtypography
+% \usepackage{microtype}      % microtypography
 \usepackage{xcolor}         % colors
 \usepackage{amsmath}
 \usepackage{graphicx}       % figures
@@ -235,7 +235,7 @@ The intervals barely respond to the shift. With an absolute-residual score, CV+ 
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/coverage.png}
+  \includegraphics[width=\textwidth]{../output/test/coverage.png}
   \caption{(a) Empirical coverage and (b) mean interval width by test subset. Dashed line: 0.90 target. Dotted line: the $1-2\alpha$ CV+ guarantee. Every variant falls below the guarantee on unseen drugs, while interval widths grow far less than the error.}
   \label{fig:coverage}
 \end{figure}
@@ -249,7 +249,7 @@ The offsets follow a clear pattern (Figure~\ref{fig:level-shift}a). The full mod
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/level_shift.png}
+  \includegraphics[width=\textwidth]{../output/test/level_shift.png}
   \caption{Unseen-drug error is mostly a per-drug offset. (a) Mean predicted versus mean true ln IC50 for each of the 33 held-out drugs, for the two full models, by held-out drug cluster; the dashed line is $y = x$. Predictions are compressed toward the typical training-drug level. (b) RMSE on unseen drugs before and after removing each drug's mean error.}
   \label{fig:level-shift}
 \end{figure}
@@ -263,7 +263,7 @@ On unseen cell lines, the full ChemBERTa model's median per-cell-line coverage i
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/per_entity.png}
+  \includegraphics[width=\textwidth]{../output/test/per_entity.png}
   \caption{Per-entity coverage for the full ChemBERTa model: (a) per drug and (b) per cell line, by test subset. Entities with fewer than 10 measurements are omitted. Dashed line: 0.90 target.}
   \label{fig:per-entity}
 \end{figure}
