@@ -1,16 +1,19 @@
+**/.*
+
+#python
+/.venv
+__pycache__/
+
+# latex
 **/*.aux
 **/*.fdb_latexmk
 **/*.log
+**/*.synctex(busy)
 **/*.gz
 **/*.fls
-**/*.pdf
 **/*.out
 **/*.pre
 **/*.snm
 **/*.nav
 **/*.toc
-**/.*
-/.venv
-__pycache__/
-
-!deliverables/figures/*
+**/*.pdf
