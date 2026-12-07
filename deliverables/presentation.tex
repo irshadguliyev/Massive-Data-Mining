@@ -317,11 +317,11 @@
 		finalarr/.style={arr,draw=FinalPurple}]
 		\node[drugbox] (drug) at (-5.0,1.15) {Drug feature};
 		\node[cellbox] (cell) at (-5.0,-1.15) {Cell feature};
-		\node[drugbox] (drugblock) at (-1.8,1.15) {Drug MLP +\\ residual block};
-		\node[cellbox] (cellblock) at (-1.8,-1.15) {Cell MLP +\\ residual block};
+		\node[drugbox] (drugblock) at (-1.8,1.15) {Drug Block};
+		\node[cellbox] (cellblock) at (-1.8,-1.15) {Cell Block};
 		\node[circle,draw=FinalPurple,fill=FinalPurple!12,minimum size=10mm,
 		font=\small] (sum) at (0.5,0) {\(+\)};
-		\node[finalbox] (final) at (3.0,0) {Final MLP +\\ residual block};
+		\node[finalbox] (final) at (3.0,0) {Final Block};
 		\node[outputbox] (output) at (6.0,0) {Predicted\\\(\ln(\mathrm{IC}_{50})\)};
 		\draw[drugarr] (drug)--(drugblock);
 		\draw[cellarr] (cell)--(cellblock);
@@ -335,7 +335,7 @@
  
 	\small {Full models: each input branch uses 512 units, then projects to a shared 256-dimensional latent space; the summed representation feeds a 512-unit prediction head.
  
-	Drug-only models use 1,024 then 512 units. Cell-only uses the same widths. Each uses residual blocks and dropout 0.1 before output.}
+	Drug-only models use 1,024 then 512 units. Cell-only uses the same widths. Each uses a dropout of 0.1 before output.}
 \end{frame}
  
 \begin{frame}{Training}
