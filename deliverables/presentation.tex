@@ -335,7 +335,7 @@
  
 	\small {Full models: each input branch uses 512 units, then projects to a shared 256-dimensional latent space; the summed representation feeds a 512-unit prediction head.
  
-	Drug-only models use 1,024 then 512 units. Cell-only uses the same widths. Each uses a dropout of 0.1 before output.}
+	Drug-only and cell-only models uses only the final prediction block with 512 units. Each model uses a dropout of 0.1 before the output layer.}
 \end{frame}
  
 \begin{frame}{Training}
