@@ -51,3 +51,4 @@ calibrate:
 # TEST
 test:
 	python -m src.test.test
+	python -m src.test.make_figures
