@@ -293,12 +293,13 @@
 \end{frame}
  
 \begin{frame}{Model Variants: Feature Ablations}
-  \begin{itemize}
-    \item Two full models combine expression with either ChemBERTa embeddings or Morgan fingerprints.
-    \item Three reduced models use ChemBERTa only, Morgan fingerprints only, or expression only.
-    \item A permuted-expression model preserves realistic expression values but breaks their link to the cell line.
-    \item All six variants use the identical splits and CV+ calibration set.
-  \end{itemize}
+	\header{6 Variants}
+	\begin{itemize}
+		\item Two full models combine expression with either ChemBERTa embeddings or Morgan fingerprints.
+		\item Three reduced models use ChemBERTa only, Morgan fingerprints only, or expression only.
+		\item A permuted-expression model preserves realistic expression values but breaks their link to the cell line.
+		\item All six variants use the identical splits and CV+ calibration set.
+	\end{itemize}
 \end{frame}
  
 \begin{frame}{Model Architecture}
@@ -314,28 +315,33 @@
 		arr/.style={-{Latex},thick},
 		drugarr/.style={arr,draw=DrugRed},
 		cellarr/.style={arr,draw=CellBlue},
-		finalarr/.style={arr,draw=FinalPurple}]
+		finalarr/.style={arr,draw=FinalPurple},
+		predarr/.style={arr,draw=black!60}
+		]
 		\node[drugbox] (drug) at (-5.0,1.15) {Drug feature};
 		\node[cellbox] (cell) at (-5.0,-1.15) {Cell feature};
 		\node[drugbox] (drugblock) at (-1.8,1.15) {Drug Block};
 		\node[cellbox] (cellblock) at (-1.8,-1.15) {Cell Block};
 		\node[circle,draw=FinalPurple,fill=FinalPurple!12,minimum size=10mm,
 		font=\small] (sum) at (0.5,0) {\(+\)};
-		\node[finalbox] (final) at (3.0,0) {Final Block};
+		\node[finalbox] (final) at (2.8,0) {Final Block};
 		\node[outputbox] (output) at (6.0,0) {Predicted\\\(\ln(\mathrm{IC}_{50})\)};
 		\draw[drugarr] (drug)--(drugblock);
 		\draw[cellarr] (cell)--(cellblock);
 		\draw[drugarr] (drugblock.east)-| (sum.north);
 		\draw[cellarr] (cellblock.east)-| (sum.south);
 		\draw[finalarr] (sum)--(final);
-		\draw[finalarr] (final)--(output);
+		\draw[predarr] (final)--(output);
 	\end{tikzpicture}
 	}
 	\vspace{2mm}
- 
-	\small {Full models: each input branch uses 512 units, then projects to a shared 256-dimensional latent space; the summed representation feeds a 512-unit prediction head.
- 
-	Drug-only and cell-only models uses only the final prediction block with 512 units. Each model uses a dropout of 0.1 before the output layer.}
+
+	\footnotesize
+	\begin{itemize}\setlength{\itemsep}{0pt}
+		\item Full models: each input branch uses 512 units, then projects to a shared 256-dimensional latent space; the summed representation feeds a 512-unit prediction head.
+		\item Drug-only and cell-only models uses only the final prediction block with 512 units.
+		\item Each model uses a dropout of 0.1 before the output layer.
+	\end{itemize}
 \end{frame}
  
 \begin{frame}{Training}
