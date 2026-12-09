@@ -35,7 +35,7 @@
 \begin{frame}{Introduction}
 	\begin{block}{Problem}
 	\footnotesize
-	Predict a drug's potency, $\ln(\mathrm{IC}_{50})$, against a cancer cell line from drug structure and cell-line gene expression, and say how far each prediction can be trusted. The cases that matter most, a new drug or a new tumor type, are where a model's own confidence is least reliable.
+	Predict a drug's potency, $\ln(\mathrm{IC}_{50})$, against a cancer cell line from drug structure and cell-line gene expression, and say how far each prediction can be trusted. In particular, we look towards cases with a new drug or a new tumor type, where a model's own confidence is least reliable.
 	\end{block}
  
 	\begin{block}{Gap}
@@ -53,8 +53,8 @@
 	\begin{block}{Drug response prediction}
 	\footnotesize
 	\begin{itemize}\setlength{\itemsep}{1pt}
-		\item Adam et al.\ (2020) and Sharifi-Noghabi et al.\ (2021): reviews and guidelines; most work uses cell lines and gene expression.
-		\item TransCDR (Xia et al., 2024): pretrained drug encoders incl.\ ChemBERTa; holds out drug scaffolds and cell-line $k$-means clusters. Closest to our split design.
+		\item Adam et al.\ (2020) and Sharifi-Noghabi et al.\ (2021): general review and guidelines; most work uses cell lines and gene expression.
+		\item TransCDR (Xia et al., 2024): pretrained drug encoders incl.\ ChemBERTa; holds out drug scaffolds and cell-line $k$-means clusters. Similar to our split design.
 	\end{itemize}
 	\end{block}
  
@@ -381,13 +381,13 @@
 \begin{frame}{Conformal Prediction}
 	\begin{block}{CV+ (Barber et al., 2021)}
 	\footnotesize
-	Because data is limited, we used CV+, a $K$-fold method in which every training pair serves for both training and calibration.
+	We use CV+, a $K$-fold method in which every training pair serves for both training and calibration.
 	\end{block}
  
 	\footnotesize
 	\begin{itemize}\setlength{\itemsep}{0pt}
 		\item $\hat{\mu}_{-k(i)}$: the fold model not trained on pair $i$, with out-of-fold residual $R_i = |y_i - \hat{\mu}_{-k(i)}(x_i)|$.
-		\item For a test pair $x$, take each training pair's held-out model prediction for $x$ and shift it down and up by that pair's residual: $\hat{\mu}_{-k(i)}(x) \pm R_i$. The interval runs from the lower $\alpha$ quantile of the lowered values to the upper $1-\alpha$ quantile of the raised values.
+		\item For a test pair $x$, take each training pair's held-out model prediction for $x$ and shift it down and up by that pair's residual: $\hat{\mu}_{-k(i)}(x) \pm R_i$.
 		\item The point prediction is the average of the five fold models.
 		\item Under exchangeability of calibration and test data, CV+ guarantees coverage of at least $1-2\alpha$ and typically comes close to $1-\alpha$.
 	\end{itemize}
